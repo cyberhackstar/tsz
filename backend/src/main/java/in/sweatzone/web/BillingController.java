@@ -22,14 +22,16 @@ public class BillingController {
     private final MembershipRepo memberships;
     private final PaymentRepo payments;
     private final ExpenseRepo expenses;
+    private final PayRunRepo runs;
     private final UserRepo users;
     private final Access access;
     private final in.sweatzone.billing.PaymentLedger ledger;
     private final Clock clock;
+    private final Locations locations;
 
     public record MembershipForm(@NotBlank @Size(max=65) String name, @Min(1) @Max(36) int months, @Min(0) int price, boolean active) {}
     public record PaymentForm(@NotNull Long membershipId, @NotBlank @Pattern(regexp = "UPI|Cash|Card") String mode, @NotNull UUID requestId) {}
-    public record ExpenseForm(@NotBlank String title, @Min(1) int amount) {}
+    public record ExpenseForm(@NotBlank @Size(max=160) String title, @Min(1) int amount, Long branchId) {}
 
     @GetMapping("/memberships")
     public List<Membership> memberships() {
@@ -91,6 +93,7 @@ public class BillingController {
     public Expense addExpense(@Valid @RequestBody ExpenseForm form) {
         var e = new Expense();
         e.setTitle(form.title());
+        e.setBranchId(locations.check(form.branchId()));
         e.setAmount(form.amount());
         e.setSpentOn(LocalDate.now(clock));
         return expenses.save(e);
@@ -99,6 +102,7 @@ public class BillingController {
     @DeleteMapping("/expenses/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public void deleteExpense(@PathVariable Long id) {
+        if (runs.existsByExpenseId(id)) throw bad("Payroll entries are locked");
         expenses.deleteById(id);
     }
 }

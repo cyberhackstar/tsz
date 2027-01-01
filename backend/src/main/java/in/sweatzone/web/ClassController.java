@@ -23,19 +23,21 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class ClassController {
     private final GymClassRepo classes;
+    private final AppointmentRepo appointments;
     private final BookingRepo bookings;
     private final UserRepo users;
     private final MembershipRepo plans;
     private final Access access;
     private final Clock clock;
+    private final Locations locations;
 
     public record ClassForm(@NotBlank @Size(max=80) String name, @NotNull DayOfWeek dayOfWeek,
-            @NotNull LocalTime startTime, @Min(1) @Max(200) int capacity, Long trainerId) {}
+            @NotNull LocalTime startTime, @Min(1) @Max(200) int capacity, Long trainerId, Long branchId) {}
     public record ClassView(Long id, String name, DayOfWeek dayOfWeek, LocalTime startTime, int capacity,
             Long trainerId, LocalDate date, int booked, boolean mine, List<String> roster,
-            int waiting, int waitPosition, String trainer) {}
-    public record PublicSession(String name, LocalDate date, LocalTime startTime, int remaining) {}
-    public record Club(List<Membership> plans, List<PublicSession> sessions) {}
+            int waiting, int waitPosition, String trainer, long branchId) {}
+    public record PublicSession(String name, LocalDate date, LocalTime startTime, int remaining, long branchId) {}
+    public record Club(List<Membership> plans, List<PublicSession> sessions, List<Branch> branches) {}
 
     @GetMapping("/public/club")
     @Transactional(readOnly = true)
@@ -43,7 +45,7 @@ public class ClassController {
         var active = plans.findAll().stream().filter(Membership::isActive)
             .sorted(Comparator.comparingInt(Membership::getMonths).thenComparingInt(Membership::getPrice)).toList();
         return new Club(active, schedule(null).stream()
-            .map(s -> new PublicSession(s.name(), s.date(), s.startTime(), s.capacity() - s.booked())).toList());
+            .map(s -> new PublicSession(s.name(), s.date(), s.startTime(), s.capacity() - s.booked(),s.branchId())).toList(), locations.list());
     }
 
     @GetMapping("/classes")
@@ -74,16 +76,20 @@ public class ClassController {
             return new ClassView(c.getId(), c.getName(), c.getDayOfWeek(), c.getStartTime(), c.getCapacity(),
                 c.getTrainerId(), date, Math.min(line.size(), c.getCapacity()), pos >= 0, roster,
                 Math.max(line.size() - c.getCapacity(), 0), Math.max(pos + 1 - c.getCapacity(), 0),
-                trainer == null || !trainer.isActive() ? null : trainer.getName());
+                trainer == null || !trainer.isActive() ? null : trainer.getName(), c.getBranchId());
         }).sorted(Comparator.comparing(ClassView::date).thenComparing(ClassView::startTime)).toList();
     }
 
     @PostMapping("/classes")
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public GymClass add(@Valid @RequestBody ClassForm form) {
         if (form.trainerId() != null) {
-            users.findById(form.trainerId()).filter(u -> u.getRole() == Role.TRAINER && u.isActive())
+            users.lockById(form.trainerId()).filter(u -> u.getRole() == Role.TRAINER && u.isActive())
                 .orElseThrow(() -> bad("Choose an active trainer"));
+            if (appointments.findByTrainerIdAndStartsAtGreaterThanEqual(form.trainerId(),LocalDateTime.now(clock)).stream()
+                .anyMatch(s -> TrainingController.overlaps(form.dayOfWeek(),form.startTime(),s.getStartsAt())))
+                throw bad("Check this trainer’s private session hours first");
         }
         var c = new GymClass();
         c.setName(form.name().trim());
@@ -91,6 +97,7 @@ public class ClassController {
         c.setStartTime(form.startTime().withSecond(0).withNano(0));
         c.setCapacity(form.capacity());
         c.setTrainerId(form.trainerId());
+        c.setBranchId(locations.check(form.branchId()));
         return classes.save(c);
     }
 
@@ -108,7 +115,10 @@ public class ClassController {
     @Transactional
     public void reserve(@PathVariable Long id, @RequestParam LocalDate date, @RequestParam(defaultValue="false") boolean waitlist) {
         var c = session(id, date);
-        var me = access.me();
+        var me = users.lockById(access.currentId()).orElseThrow(Access::notFound);
+        var start = date.atTime(c.getStartTime());
+        if (!appointments.findByMemberIdAndStartsAtBetween(me.getId(),start.minusMinutes(59),start.plusMinutes(59)).isEmpty())
+            throw bad("This class overlaps your personal training booking");
         if (me.getValidUntil() == null || me.getValidUntil().isBefore(date)) {
             throw bad("Renew your membership to book this class");
         }

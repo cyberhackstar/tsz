@@ -123,3 +123,143 @@ test('Owner pricing flows to the public site and can be retired', async ({ page 
   await expect(page.getByText('Membership from')).toBeVisible();
   await expect(page.getByRole('button', { name: /Quarterly trial/ })).toHaveCount(0);
 });
+
+test('Owner publishes a second branch, captures a campaign lead and schedules the next call', async ({
+  page,
+}) => {
+  await signIn(page, owner);
+  await page.goto('/app/control');
+  await page.getByText('Add branch').click();
+  await page.getByLabel('Branch name').fill('North studio');
+  await page.getByLabel('Public address').fill('Sample location, Jaipur');
+  await page.getByLabel('Public mobile').fill('9666666666');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByText('Publish branch').click();
+  await expect(page.getByText('North studio', { exact: true })).toBeVisible();
+  await page.goto('/?utm_source=club-launch');
+  await page.locator('#visit select').first().selectOption({ label: 'North studio' });
+  await expect(page.getByText('Sample location, Jaipur')).toBeVisible();
+  await page.getByLabel('Your name').fill('New campaign visitor');
+  await page.getByLabel('Mobile number').fill('9898812345');
+  await page.getByRole('button', { name: 'Request a visit' }).click();
+  await expect(page.getByText('Visit requested')).toBeVisible();
+  await page.goto('/app/business');
+  await page.getByLabel('Branch', { exact: true }).selectOption({ label: 'North studio' });
+  await expect(page.getByText('club-launch', { exact: true })).toBeVisible();
+  await page.getByLabel('Assumed renewal rate').fill('85');
+  await expect(page.getByText('85%', { exact: true })).toBeVisible();
+  await page.getByText('Open queue', { exact: false }).click();
+  const row = page.locator('li').filter({ hasText: 'New campaign visitor' });
+  await row.getByText('Log contact').click();
+  await row.getByLabel('Private note').fill('Visit requested');
+  await row.getByText('Save outcome').click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole('button', { name: /Scheduled/ }).click();
+  await expect(row.getByText(/Last contact/)).toContainText('Visit requested');
+  await page.goto('/app/control');
+  await expect(page.getByText(/POST business\/contacts/).first()).toBeVisible();
+});
+
+test('Member preferences persist and trainer reviews a matched draft before publishing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 820 });
+  await signIn(page, member);
+  await page
+    .locator('main')
+    .getByRole('link', { name: /My rhythm/ })
+    .click();
+  await page.getByRole('button', { name: '2', exact: true }).click();
+  await page.getByLabel(/Send a WhatsApp/).check();
+  await page.getByText('Save preferences').click();
+  await expect(page.getByText(/permissions saved/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel(/Send a WhatsApp/)).toBeChecked();
+  await expect(page.getByRole('button', { name: '2', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await signIn(page, trainer);
+  await page.getByRole('link', { name: 'Members', exact: true }).click();
+  await page.getByText('Aarav Sharma').click();
+  await page.getByRole('button', { name: 'workout' }).click();
+  await page.getByText('Try AI match').click();
+  await expect(page.getByText(/Local match/).first()).toBeVisible();
+  await expect(page.locator('input[name=title]')).toHaveValue('Two day circuit');
+  await page.getByText('Discard changes').click();
+  await expect(page.getByText('Strength, three days')).toBeVisible();
+});
+
+test('Closed payroll creates a trainer statement and stays posted after refresh', async ({
+  page,
+}) => {
+  await signIn(page, owner);
+  await page.goto('/app/payroll');
+  await page.getByLabel('Base pay').fill('18000');
+  await page.getByLabel('Commission (%)', { exact: true }).fill('5');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByText('Record paid').click();
+  await expect(page.getByText(/Expense #/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Expense #/)).toBeVisible();
+  await signIn(page, trainer);
+  await page.goto('/app/payroll');
+  await expect(page.getByText(/Base ₹18,000/)).toBeVisible();
+});
+
+test('Personal training credits move from an owner receipt to a booking and back on cancellation', async ({
+  page,
+}) => {
+  await signIn(page, owner);
+  await page.getByRole('link', { name: 'Personal training', exact: true }).click();
+  const pick = page.locator('select[name=member]');
+  await expect(pick.locator('option').filter({ hasText: 'Aarav Sharma' })).toHaveCount(1);
+  await pick.selectOption({
+    label: (await pick.locator('option').filter({ hasText: 'Aarav Sharma' }).innerText()).trim(),
+  });
+  await page.getByLabel('Received (₹)').fill('6500');
+  page.once('dialog', (d) => d.accept());
+  await page.getByText('Record pack').click();
+  await expect(page.getByText(/8 of 8 remaining/)).toBeVisible();
+  await signIn(page, member);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/app/training');
+  page.once('dialog', (d) => d.accept());
+  await page.getByText('Reserve · 1 credit').first().click();
+  await expect(page.getByText(/7 of 8 remaining/)).toBeVisible();
+  await page.reload();
+  page.once('dialog', (d) => d.accept());
+  await page.getByText('Cancel session').first().click();
+  await expect(page.getByText(/8 of 8 remaining/)).toBeVisible();
+  await page.goto('/app/me/payments');
+  const receipt = page
+    .locator('tr')
+    .filter({ hasText: 'Personal training' })
+    .getByText('View receipt');
+  await receipt.click();
+  await expect(page.getByText(/Session pack · Personal training/)).toBeVisible();
+});
+
+test('Offline navigation shows a reconnect screen and caches no member records', async ({
+  page,
+  context,
+}) => {
+  await signIn(page, member);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect(page.getByText('Training rhythm')).toBeVisible();
+  const cached = await page.evaluate(async () => {
+    const cache = await caches.open('tsz-connection-v1');
+    return (await cache.keys()).map((req) => new URL(req.url).pathname);
+  });
+  expect(cached).toEqual(['/connection.html']);
+  await context.setOffline(true);
+  try {
+    await page.goto('/app/gate');
+    await expect(page.getByText('You’re offline.')).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+});

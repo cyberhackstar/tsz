@@ -1,9 +1,12 @@
+import { Branch } from './core';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api, Trainer, Toast, User, today, shortDate } from './core';
 
 interface Lead {
+  branchId: number;
+  source: string;
   id: number;
   name: string;
   phone: string;
@@ -57,11 +60,11 @@ interface Lead {
         <div class="between">
           <div>
             <h2 style="margin:0">{{ l.name }}</h2>
-            {{ l.goal }} · {{ shortDate(l.createdOn) }}
+            {{ l.goal }} · {{ shortDate(l.createdOn) }} · {{ location(l.branchId) }} ·
+            {{ l.source }}
           </div>
           <div class="row">
-            <a class="link" [href]="'tel:' + l.phone">{{ l.phone }}</a
-            ><a
+            <a class="link" [href]="'tel:' + l.phone">{{ l.phone }}</a><a
               class="btn ghost small"
               target="_blank"
               rel="noopener"
@@ -124,6 +127,13 @@ interface Lead {
   `,
 })
 export class Enquiries {
+  branches = signal<Branch[]>([]);
+  branchFilter = signal(0);
+  location = (id: number) => this.branches().find((b) => b.id === id)?.name;
+  private branchRequest = inject(Api)
+    .get<Branch[]>('/branches')
+    .then((rows) => this.branches.set(rows));
+
   private api = inject(Api);
   private toast = inject(Toast);
   leads = signal<Lead[]>([]);

@@ -221,4 +221,167 @@ class ClubWorkflowsTest {
         assertThatThrownBy(()->real.verify(new byte[0],signature)).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(()->real.verify(raw,null)).isInstanceOf(ResponseStatusException.class);
     }
+    @Autowired ExpenseRepo expenses;
+    @Autowired in.sweatzone.integrations.Reminders reminders;
+    @MockitoBean in.sweatzone.integrations.Messenger messenger;
+    @MockitoBean in.sweatzone.integrations.Planner planner;
+
+    @Test
+    void attributionFollowsTheLeadAndHistoricalBranchEvenAfterTransfer() throws Exception {
+        var branch=read(call(owner,post("/api/branches"),Map.of("name","North","address","Test studio","phone","9777777777"))
+            .andExpect(status().isOk())).get("id").asLong();
+        call(null,post("/api/public/leads"),Map.of("name","North visitor","phone","9999999998","source","open-day","branchId",branch))
+            .andExpect(status().isOk());
+        var lead=leads.findAllByOrderByIdDesc().getFirst();
+        call(owner,post("/api/leads/"+lead.getId()+"/enrol"),Map.of("trainerId",user(coach).getId())).andExpect(status().isOk());
+        var uid=lead.getMemberId();
+        call(owner,post("/api/members/"+uid+"/payments"),Map.of("membershipId",memberships.findAll().getFirst().getId(),
+            "requestId",UUID.randomUUID(),"mode","Card")).andExpect(status().isOk());
+        var receipt=payments.findByMemberIdOrderByIdDesc(uid).getFirst();
+        users.findById(uid).orElseThrow().setBranchId(1L);
+        users.findById(uid).orElseThrow().setTrainerId(null);
+        assertThat(receipt.getBranchId()).isEqualTo(branch);
+        assertThat(receipt.getCoachId()).isEqualTo(user(coach).getId());
+        call(owner,get("/api/business?days=30"),null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.locations[1].channels[0].channel").value("open-day"))
+            .andExpect(jsonPath("$.locations[1].channels[0].paid").value(1))
+            .andExpect(jsonPath("$.locations[1].collected").value(1200));
+        call(member,get("/api/business"),null).andExpect(status().isForbidden());
+        call(coach,post("/api/branches"),Map.of("name","Test","address","West","phone","9888888888")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void followUpOutcomesAreOwnerOnlyAndSynchroniseWithTheLead() throws Exception {
+        var lead=leads.findAllByOrderByIdDesc().getFirst();
+        var url="/api/business/contacts/LEAD/"+lead.getId();
+        var next=LocalDate.now(clock).plusDays(3);
+        var form=Map.of("outcome","SPOKE","next",next,"note","Visit after work");
+        call(coach,post(url),form).andExpect(status().isForbidden());
+        call(owner,post(url),form).andExpect(status().isOk());
+        assertThat(lead.getFollowUp()).isEqualTo(next);
+        assertThat(lead.getStatus()).isEqualTo("CONTACTED");
+        call(owner,get(url),null).andExpect(jsonPath("$[0].note").value("Visit after work"));
+        call(owner,post(url),Map.of("outcome","SPOKE","next",LocalDate.now(clock))).andExpect(status().isBadRequest());
+        call(owner,get("/api/control"),null).andExpect(status().isOk()).andExpect(jsonPath("$.events[0].status").value(400));
+        call(member,get("/api/control"),null).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void payrollIsClosedMonthOnlyAndCreatesExactlyOneLockedExpense() throws Exception {
+        var month=YearMonth.now(clock).minusMonths(1);
+        var id=user(coach).getId();
+        var p=new Payment();
+        p.setMemberId(user(member).getId());
+        p.setCoachId(id);
+        p.setAmount(1055);
+        p.setPaidOn(month.atDay(1));
+        payments.save(p);
+        var before=expenses.count();
+        var url="/api/payroll/"+id;
+        var preview=read(call(owner,get("/api/payroll?period="+month),null).andExpect(status().isOk())).get(0);
+        var sales=preview.path("sales").asLong();
+        assertThat(sales).isGreaterThanOrEqualTo(1055);
+        var body=new HashMap<String,Object>(Map.of("basePay",10000,"rate",10,"period",month,"expectedSales",sales));
+        call(coach,post(url),body).andExpect(status().isForbidden());
+        var run=read(call(owner,post(url),body).andExpect(status().isOk()));
+        assertThat(run.get("commission").asInt()).isEqualTo((int)Math.round(sales*0.1));
+        call(owner,post(url),body).andExpect(status().isBadRequest());
+        call(owner,delete("/api/expenses/"+run.get("expenseId").asLong()),null).andExpect(status().isBadRequest());
+        body.put("period",YearMonth.now(clock));
+        call(owner,post(url),body).andExpect(status().isBadRequest());
+        assertThat(expenses.count()).isEqualTo(before+1);
+        call(coach,get("/api/payroll/mine"),null).andExpect(jsonPath("$[0].basePay").value(10000));
+        call(member,get("/api/payroll/mine"),null).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void gatewayNeedsCurrentKeyAndBadgeAndDoesNotRepeatCheckIns() throws Exception {
+        var url="/api/control/terminals/1";
+        var issue="/api/control/badges/"+user(member).getId();
+        var terminal="/api/public/terminal/check-in";
+        var key=read(call(owner,post(url),null)).path("value").asText();
+        var badge=read(call(owner,post(issue),null)).path("value").asText();
+        var body=Map.of("badge",badge);
+        call(null,post(terminal),body).andExpect(status().isUnauthorized());
+        call(null,post(terminal).header("X-TSZ-Terminal",key),body).andExpect(status().isOk());
+        call(null,post(terminal).header("X-TSZ-Terminal",key),body).andExpect(status().isBadRequest());
+        call(owner,delete(url),null).andExpect(status().isOk());
+        call(null,post(terminal).header("X-TSZ-Terminal",key),body).andExpect(status().isUnauthorized());
+        call(null,get("/api/public/club"),null).andExpect(jsonPath("$.branches[0].deviceHash").doesNotExist());
+        call(coach,post(issue),null).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void matchingUsesConsentAndOnlyReturnsAnEditableClubPlan() throws Exception {
+        var url=path(member)+"/suggest?type=WORKOUT&ai=true";
+        call(coach,post(url),null).andExpect(status().isOk()).andExpect(jsonPath("$.template.title").value("Strength · three day split"));
+        verifyNoInteractions(planner);
+        call(member,put("/api/routine"),Map.of("weeklyGoal",2,"aiConsent",true)).andExpect(status().isOk());
+        when(planner.choose(any())).thenReturn(OptionalInt.of(0));
+        call(coach,post(url),null).andExpect(jsonPath("$.method").value("AI match"));
+        verify(planner).choose(any());
+        call(member,post(url),null).andExpect(status().isForbidden());
+        call(coach,post(path("9000000004")+"/suggest?type=DIET"),null).andExpect(status().isNotFound());
+        call(member,get(path(member)+"/plans"),null).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void reminderIsOptInAndNeverResubmittedEvenAfterAnUncertainResponse() throws Exception {
+        when(messenger.enabled()).thenReturn(true);
+        var date=LocalDate.now(clock).plusDays(3);
+        user(member).setValidUntil(date);
+        user(second).setValidUntil(date);
+        call(member,put("/api/routine"),Map.of("weeklyGoal",4,"reminders",true)).andExpect(status().isOk());
+        when(messenger.send(member,date)).thenThrow(new IllegalStateException("timeout"));
+        reminders.remind();
+        reminders.remind();
+        verify(messenger,times(1)).send(member,date);
+        verify(messenger,never()).send(second,date);
+        call(owner,get("/api/deliveries"),null).andExpect(jsonPath("$.recent[0].state").value("CHECK"));
+        call(owner,post("/api/control/sessions/"+user(member).getId()),null).andExpect(status().isOk());
+        call(member,get("/api/routine"),null).andExpect(status().isUnauthorized());
+    }
+    @Autowired AppointmentRepo appointments;
+    @Autowired SessionPackRepo packs;
+
+    @Test
+    void trainingSaleIsSeparateFromDuesAndCreditIsRestoredOnce() throws Exception {
+        var m=user(member);
+        var until=m.getValidUntil();
+        var slot=appointments.findAll().getFirst();
+        var date=LocalDate.now(clock);
+        var sale=Map.of("count",4,"mode","UPI","requestId",UUID.randomUUID(),"amount",6000,"expiresOn",date.plusDays(15));
+        String url="/api/training/packs/"+m.getId();
+        var before=payments.count();
+        var slotUrl="/api/training/slots/"+slot.getId();
+        call(member,put(slotUrl),null).andExpect(status().isBadRequest());
+        call(coach,post(url),sale).andExpect(status().isForbidden());
+        for(int i=0;i<2;i++)call(owner,post(url),sale).andExpect(status().isOk());
+        assertThat(payments.count()).isEqualTo(before+1);
+        assertThat(m.getValidUntil()).isEqualTo(until);
+        assertThat(payments.latest().stream().noneMatch(Payment::isTraining)).isTrue();
+        for(int i=0;i<2;i++)call(member,put(slotUrl),null).andExpect(status().isOk());
+        appointments.flush();
+        long revision=slot.getRevision();
+        assertThat(packs.findAll().getFirst().getRemaining()).isEqualTo(3);
+        call(second,get("/api/training"),null).andExpect(jsonPath("$.slots.length()").value(2));
+        call(second,delete(slotUrl+"?revision="+revision),null).andExpect(status().isNotFound());
+        call(member,delete(slotUrl+"?revision="+revision),null).andExpect(status().isOk());
+        appointments.flush();
+        assertThat(packs.findAll().getFirst().getRemaining()).isEqualTo(4);
+        call(member,put(slotUrl),null).andExpect(status().isOk());
+        appointments.flush();
+        call(coach,delete(slotUrl+"?revision="+revision),null).andExpect(status().isBadRequest());
+        assertThat(packs.findAll().getFirst().getRemaining()).isEqualTo(3);
+    }
+
+    @Test
+    void coachesCannotPublishOverlappingGroupAndPrivateSessions() throws Exception {
+        var tomorrow=LocalDate.now(clock).plusDays(1);
+        call(coach,post("/api/training/slots"),Map.of("date",tomorrow,"hour",6)).andExpect(status().isBadRequest());
+        call(owner,post("/api/classes"),Map.of("name","Clash","capacity",5,"dayOfWeek",tomorrow.getDayOfWeek(),
+            "startTime","10:30","trainerId",user(coach).getId())).andExpect(status().isBadRequest());
+        call(member,post("/api/training/slots"),Map.of("date",tomorrow,"hour",11)).andExpect(status().isForbidden());
+        call(coach,post("/api/training/slots"),Map.of("date",tomorrow,"hour",11)).andExpect(status().isOk());
+    }
 }

@@ -29,12 +29,14 @@ public class DeskController {
     private final ExpenseRepo expenses;
     private final AttendanceRepo attendance;
     private final Clock clock;
+    private final Locations locations;
     private final PeopleController people;
 
     public record LeadForm(@NotBlank @Size(max = 80) String name,
             @NotBlank @Pattern(regexp = "[6-9][0-9]{9}", message = "Enter a 10-digit mobile number") String phone,
             @Size(max = 100) String goal, LocalDate visitDate,
-            @Pattern(regexp = "Morning|Afternoon|Evening|Any time") String preference) {}
+            @Pattern(regexp = "Morning|Afternoon|Evening|Any time") String preference, Long branchId,
+            @Pattern(regexp="[a-zA-Z0-9 _.-]{1,60}") String source) {}
     public record LeadStatus(@Pattern(regexp = "NEW|CONTACTED|TOUR|JOINED|CLOSED") @NotNull String status, LocalDate followUp, @Size(max=500) String notes) {}
     public record Note(@NotBlank @Size(max = 120) String title, @NotBlank @Size(max = 1000) String body) {}
     public record Day(LocalDate date, long visits) {}
@@ -49,6 +51,8 @@ public class DeskController {
         }
         var lead = new Lead();
         lead.setVisitDate(form.visitDate());
+        lead.setBranchId(locations.check(form.branchId()));
+        if(form.source()!=null && !form.source().isBlank()) lead.setSource(form.source().trim());
         lead.setPreference(form.preference());
         lead.setFollowUp(LocalDate.now(clock));
         lead.setName(form.name().trim());
@@ -86,7 +90,7 @@ public class DeskController {
         var lead = leads.lockById(id).orElseThrow(() -> notFound());
         if (lead.getMemberId() != null) throw bad("Already enrolled");
         var created = people.addMember(new PeopleController.Person(lead.getName(), lead.getPhone(),
-            form.trainerId(), lead.getGoal(), null, true));
+            form.trainerId(), lead.getGoal(), null, true, lead.getBranchId()));
         lead.setMemberId(created.user().id());
         lead.setStatus("JOINED");
         lead.setFollowUp(null);

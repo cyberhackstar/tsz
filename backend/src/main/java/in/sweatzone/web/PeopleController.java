@@ -28,10 +28,11 @@ public class PeopleController {
     private final PasswordEncoder passwords;
     private final Access access;
     private final Clock clock;
+    private final Locations locations;
     private final SecureRandom random = new SecureRandom();
 
     public record Person(@NotBlank @Size(max=80) String name, @NotBlank @Pattern(regexp = "[6-9][0-9]{9}", message = "Enter a 10-digit mobile number") String phone,
-            Long trainerId, @Size(max=100) String goal, @Min(50) @Max(250) Integer heightCm, Boolean active) {}
+            Long trainerId, @Size(max=100) String goal, @Min(50) @Max(250) Integer heightCm, Boolean active, Long branchId) {}
     public record Created(UserView user, String temporaryPassword) {}
 
     @GetMapping("/members")
@@ -58,6 +59,7 @@ public class PeopleController {
                 m.put("id", t.getId());
                 m.put("name", t.getName());
                 m.put("active", t.isActive());
+                m.put("branchId",t.getBranchId());
                 if (admin) {
                     m.put("phone", t.getPhone());
                     m.put("members", users.findByRoleAndTrainerIdOrderByName(Role.MEMBER, t.getId()).size());
@@ -89,6 +91,7 @@ public class PeopleController {
         if (!user.getPhone().equals(body.phone()) || Boolean.FALSE.equals(body.active())) {
             user.setTokenVersion(user.getTokenVersion() + 1);
         }
+        if (!user.getPhone().equals(body.phone())) user.setReminders(false);
         apply(user, body);
         if (body.active() != null) {
             user.setActive(body.active());
@@ -127,6 +130,7 @@ public class PeopleController {
             users.findById(body.trainerId()).filter(t -> t.getRole() == Role.TRAINER && (t.isActive() || t.getId().equals(user.getTrainerId())))
                 .orElseThrow(() -> bad("Unknown trainer"));
         }
+        if (body.branchId() != null) user.setBranchId(locations.check(body.branchId()));
         user.setName(body.name().trim());
         user.setPhone(body.phone());
         user.setGoal(body.goal());

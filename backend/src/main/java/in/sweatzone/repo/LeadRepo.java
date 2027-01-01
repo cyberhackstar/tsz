@@ -12,4 +12,5 @@ public interface LeadRepo extends JpaRepository<Lead, Long> {
     Optional<Lead> lockById(Long id);
     List<Lead> findAllByOrderByIdDesc();
     long countByStatus(String status);
+    List<Lead> findByCreatedOnBetween(LocalDate from, LocalDate to);
 }

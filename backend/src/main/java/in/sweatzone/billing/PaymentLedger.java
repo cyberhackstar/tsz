@@ -31,6 +31,8 @@ public class PaymentLedger {
         var payment = new Payment();
         payment.setRequestKey(key);
         payment.setMemberId(member.getId());
+        payment.setBranchId(member.getBranchId());
+        payment.setCoachId(member.getTrainerId());
         payment.setMembershipId(planId);
         payment.setAmount(rupees);
         payment.setMode(mode);

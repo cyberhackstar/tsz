@@ -17,6 +17,8 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class Bootstrap implements ApplicationRunner {
+    private final BranchRepo branches;
+    private final AppointmentRepo appointments;
     private final UserRepo users;
     private final MembershipRepo memberships;
     private final PaymentRepo payments;
@@ -39,6 +41,13 @@ public class Bootstrap implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        if (branches.count() == 0) {
+            var branch = new Branch();
+            branch.setName("Tonk Road");
+            branch.setPhone("8947889695");
+            branch.setAddress("3, 4, Shanti Vihar, Kalyan Nagar, Tonk Road, near Hanuman Mandir, Jaipur");
+            branches.save(branch);
+        }
         if (memberships.count() == 0) {
             membership("Monthly", 1, 1200);
         }
@@ -59,6 +68,16 @@ public class Bootstrap implements ApplicationRunner {
         var today = LocalDate.now(clock);
         user("Owner", "9000000000", "demo1234", Role.ADMIN, null);
         var coach = user("Coach Vikram", "9000000010", "demo1234", Role.TRAINER, null);
+        plan(PlanType.WORKOUT, null, coach.getId(), "Strength · three day split", List.of(
+            exercise("Monday","Chest","Bench press",3,"8"),
+            exercise("Wednesday","Back","Cable row",3,"8"),
+            exercise("Friday","Legs","Goblet squat",3,"8")));
+        plan(PlanType.WORKOUT, null, coach.getId(), "Two day circuit", List.of(
+            exercise("Tuesday","Back","Seated row",2,"8"),
+            exercise("Thursday","Legs","Step up",2,"8")));
+        plan(PlanType.DIET, null, coach.getId(), "Vegetarian lunch options", List.of(
+            food("Monday","Lunch","Roti and paneer","1 plate",510,22),
+            food("Thursday","Lunch","Rice and rajma","1 bowl",430,17)));
         var names = List.of("Aarav Sharma", "Priya Meena", "Rohit Jain", "Neha Gupta", "Kabir Singh");
         int[] validFor = {21, 4, -6, 60, 12};
         for (int i = 0; i < names.size(); i++) {
@@ -70,11 +89,22 @@ public class Bootstrap implements ApplicationRunner {
             var pay = new Payment();
             pay.setMemberId(m.getId());
             pay.setAmount(1200);
+            pay.setCoachId(m.getTrainerId());
             pay.setMode(i % 2 == 0 ? "UPI" : "Cash");
             pay.setMembershipName("Monthly");
             pay.setPaidOn(today.minusDays(i * 17L));
             pay.setValidUntil(m.getValidUntil());
             payments.save(pay);
+            if (i<3) {
+                var prospect=new Lead();
+                prospect.setMemberId(m.getId());
+                prospect.setPhone(m.getPhone());
+                prospect.setName(m.getName());
+                prospect.setSource(i==0?"Referral":"Instagram");
+                prospect.setCreatedOn(pay.getPaidOn().minusDays(2));
+                prospect.setStatus("JOINED");
+                leads.save(prospect);
+            }
             for (int d = i; d < 7; d += 2) {
                 var visit = new Attendance();
                 visit.setMemberId(m.getId());
@@ -111,6 +141,7 @@ public class Bootstrap implements ApplicationRunner {
         }
         var enquiry = new Lead();
         enquiry.setName("Demo enquiry");
+        enquiry.setSource("Instagram");
         enquiry.setPhone("9000000090");
         enquiry.setStatus("NEW");
         enquiry.setGoal("Strength");
@@ -130,6 +161,14 @@ public class Bootstrap implements ApplicationRunner {
             c.setCapacity(Integer.parseInt(part[2]));
             c.setTrainerId(coach.getId());
             classes.save(c);
+        }
+        for(int days=1;days<=3;days++) {
+            var slot=new Appointment();
+            slot.setBranchId(1L);
+            slot.setTrainerId(coach.getId());
+            slot.setState("OPEN");
+            slot.setStartsAt(today.plusDays(days).atTime(10,0));
+            appointments.save(slot);
         }
         var a = new Announcement();
         a.setTitle("Your first visit");

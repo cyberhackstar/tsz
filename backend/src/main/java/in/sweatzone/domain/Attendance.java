@@ -16,4 +16,6 @@ public class Attendance {
     private Long memberId;
     private LocalDate date;
     private LocalTime time;
+    @org.hibernate.annotations.ColumnDefault("1")
+    @Column(nullable=false) private long branchId = 1;
 }

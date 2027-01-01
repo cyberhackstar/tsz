@@ -23,6 +23,7 @@ export const routes: Routes = [
     canActivate: [signedIn],
     loadComponent: () => import('./shell').then((s) => s.Shell),
     children: [
+      { path: 'training', loadComponent: () => import('./training').then((p) => p.Training) },
       { path: 'home', loadComponent: () => import('./home').then((p) => p.Home) },
       {
         path: 'members',
@@ -51,6 +52,36 @@ export const routes: Routes = [
       },
       { path: 'gate', loadComponent: () => import('./gate').then((c) => c.Gate) },
       { path: 'classes', loadComponent: () => pages().then((p) => p.Classes) },
+      {
+        path: 'business',
+        data: owner,
+        canActivate: [signedIn],
+        loadComponent: () => import('./business').then((p) => p.Business),
+      },
+      {
+        path: 'follow-ups',
+        data: owner,
+        canActivate: [signedIn],
+        loadComponent: () => import('./business').then((p) => p.Business),
+      },
+      {
+        path: 'control',
+        data: owner,
+        canActivate: [signedIn],
+        loadComponent: () => import('./control').then((p) => p.Control),
+      },
+      {
+        path: 'payroll',
+        data: staff,
+        canActivate: [signedIn],
+        loadComponent: () => import('./payroll').then((p) => p.Payroll),
+      },
+      {
+        path: 'routine',
+        data: { roles: ['MEMBER'] },
+        canActivate: [signedIn],
+        loadComponent: () => import('./routine').then((p) => p.RoutinePage),
+      },
       ledger('payments'),
       ledger('expenses'),
       ledger('memberships'),

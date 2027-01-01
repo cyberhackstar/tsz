@@ -25,4 +25,11 @@ public class User {
     private LocalDate joinedOn;
     private String goal;
     private Integer heightCm;
+    @org.hibernate.annotations.ColumnDefault("1")
+    @Column(nullable=false) private long branchId = 1;
+    @org.hibernate.annotations.ColumnDefault("3")
+    @Column(nullable=false) private int weeklyGoal = 3;
+    private boolean reminders;
+    private boolean aiConsent;
+    @Column(length=36,unique=true) private String badge;
 }

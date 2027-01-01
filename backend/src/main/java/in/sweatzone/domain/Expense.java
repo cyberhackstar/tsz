@@ -16,4 +16,6 @@ public class Expense {
     private String title;
     private int amount;
     private LocalDate spentOn;
+    @org.hibernate.annotations.ColumnDefault("1")
+    @Column(nullable=false) private long branchId = 1;
 }

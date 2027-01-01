@@ -4,7 +4,14 @@ import { CanActivateFn, Router } from '@angular/router';
 import { catchError, firstValueFrom, throwError } from 'rxjs';
 
 export type Role = 'ADMIN' | 'TRAINER' | 'MEMBER';
+export interface Branch {
+  id: number;
+  name: string;
+  address: string;
+  phone: string;
+}
 export interface User {
+  branchId: number;
   id: number;
   name: string;
   phone: string;
@@ -25,6 +32,8 @@ export interface Membership {
   active: boolean;
 }
 export interface Payment {
+  training: boolean;
+  branchId: number;
   id: number;
   memberId: number;
   amount: number;
@@ -56,6 +65,7 @@ export interface Plan {
   items: PlanItem[];
 }
 export interface Trainer {
+  branchId: number;
   id: number;
   name: string;
   active: boolean;
@@ -63,6 +73,7 @@ export interface Trainer {
   members?: number;
 }
 export interface GymClass {
+  branchId: number;
   id: number;
   name: string;
   dayOfWeek: string;

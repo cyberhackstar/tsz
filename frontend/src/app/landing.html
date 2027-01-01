@@ -122,6 +122,18 @@
           <a href="tel:+918947889695">89478 89695</a>.
         </p>
       } @else if (club()) {
+        @if ((club()?.branches?.length ?? 0) > 1) {
+          <label style="display: block; max-width: 340px; margin: 16px 0"
+            >Choose your branch<select
+              [ngModel]="branchId()"
+              (ngModelChange)="changeBranch($event)"
+            >
+              @for (b of club()?.branches; track b.id) {
+                <option [ngValue]="b.id">{{ b.name }}</option>
+              }
+            </select></label
+          >
+        }
         @if (days().length) {
           <div class="row dates">
             @for (date of days(); track date) {
@@ -188,27 +200,49 @@
       <div>
         <div class="eyebrow"><i></i>Visit the club</div>
         <h2>See it <em>in person.</em></h2>
-        <address>
-          3, 4, Shanti Vihar, Kalyan Nagar, Tonk Road,<br />near Hanuman Mandir, Jaipur
-        </address>
-        <a
-          class="directions"
-          href="https://www.google.com/maps/search/?api=1&query=The+Sweat+Zone+3+4+Shanti+Vihar+Kalyan+Nagar+Tonk+Road+Jaipur"
-          target="_blank"
-          rel="noopener"
-          ><svg lucideMapPin size="18" />Get directions <svg lucideArrowUpRight size="16"
-        /></a>
-        <div class="row contact">
-          <svg lucidePhone size="17" /><a href="tel:+918947889695">89478 89695</a> /
-          <a href="tel:+919928325144">99283 25144</a>
-        </div>
-        <a
-          href="https://wa.me/qr/A3W4CF36PFYUI1?s=p"
-          class="directions"
-          target="_blank"
-          rel="noopener"
-          ><svg lucideMessageCircle size="18" /> Chat on WhatsApp</a
-        >
+        @if ((club()?.branches?.length ?? 0) > 1) {
+          <label style="display: block; max-width: 340px; margin: 16px 0"
+            >Choose your branch<select
+              [ngModel]="branchId()"
+              (ngModelChange)="changeBranch($event)"
+            >
+              @for (b of club()?.branches; track b.id) {
+                <option [ngValue]="b.id">{{ b.name }}</option>
+              }
+            </select></label
+          >
+        }
+        @if (branchId() !== 1 && location(); as b) {
+          <address>{{ b.address }}</address>
+          <a class="directions" [href]="maps(b.address)" target="_blank" rel="noopener"
+            >Get directions <svg lucideArrowUpRight size="16"
+          /></a>
+          <div class="row contact">
+            <svg lucidePhone size="17" /><a [href]="'tel:+91' + b.phone">{{ b.phone }}</a>
+          </div>
+        } @else {
+          <address>
+            3, 4, Shanti Vihar, Kalyan Nagar, Tonk Road,<br />near Hanuman Mandir, Jaipur
+          </address>
+          <a
+            class="directions"
+            href="https://www.google.com/maps/search/?api=1&query=The+Sweat+Zone+3+4+Shanti+Vihar+Kalyan+Nagar+Tonk+Road+Jaipur"
+            target="_blank"
+            rel="noopener"
+            ><svg lucideMapPin size="18" />Get directions <svg lucideArrowUpRight size="16"
+          /></a>
+          <div class="row contact">
+            <svg lucidePhone size="17" /><a href="tel:+918947889695">89478 89695</a> /
+            <a href="tel:+919928325144">99283 25144</a>
+          </div>
+          <a
+            href="https://wa.me/qr/A3W4CF36PFYUI1?s=p"
+            class="directions"
+            target="_blank"
+            rel="noopener"
+            ><svg lucideMessageCircle size="18" /> Chat on WhatsApp</a
+          >
+        }
       </div>
       @if (sent()) {
         <div class="panel" role="status">

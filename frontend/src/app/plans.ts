@@ -32,6 +32,13 @@ const DAYS = [
         ><button class="btn ghost small" (click)="stop()">End rest</button>
       </div>
     }
+    @if (draft() && match()) {
+      <p class="panel">
+        <b class="gold">{{ match() }}</b
+        ><br />Review the selected template with the member before saving. Nothing has been
+        published.
+      </p>
+    }
     @if (draft(); as p) {
       <form class="panel" #f="ngForm" (ngSubmit)="save()">
         <div class="fields">
@@ -108,11 +115,25 @@ const DAYS = [
       </form>
     } @else {
       @if (editable()) {
-        <p style="margin-bottom:16px">
+        <p class="row" style="margin-bottom:16px">
           <button class="btn" (click)="create()">
             New {{ type() === 'DIET' ? 'diet' : 'workout' }} plan
           </button>
+          @if (memberId() && templates().length) {
+            <button class="btn ghost" [disabled]="busy()" (click)="suggest(false)">
+              Match template
+            </button>
+            <button class="btn ghost" [disabled]="busy()" (click)="suggest(true)">
+              Try AI match
+            </button>
+          }
         </p>
+        @if (memberId() && templates().length) {
+          <p class="mute">
+            AI matching requires member consent and an enabled provider. Otherwise, the club uses
+            local matching.
+          </p>
+        }
       }
       @for (p of plans(); track p.id) {
         <article class="panel">
@@ -262,7 +283,41 @@ export class Plans implements OnDestroy {
       )
     );
   }
+  match = signal('');
+  async suggest(ai: boolean) {
+    const id = this.memberId(),
+      type = this.type();
+    this.busy.set(true);
+    try {
+      const result = await this.api.post<{
+        template: Plan;
+        method: string;
+        goal: number;
+        visits: number;
+        days: number;
+      }>('/members/' + id + '/suggest?type=' + type + '&ai=' + ai);
+      if (id !== this.memberId() || type !== this.type()) return;
+      this.match.set(
+        result.method +
+          ' · ' +
+          result.goal +
+          ' visits per week targeted · ' +
+          result.visits +
+          ' recorded in 28 days',
+      );
+      this.draft.set({
+        title: result.template.title,
+        notes: result.template.notes,
+        items: result.template.items,
+        memberId: id,
+        type,
+      });
+    } finally {
+      this.busy.set(false);
+    }
+  }
   create() {
+    this.match.set('');
     this.draft.set({
       type: this.type(),
       memberId: this.memberId(),
@@ -271,6 +326,7 @@ export class Plans implements OnDestroy {
     });
   }
   edit(p: Plan) {
+    this.match.set('');
     this.draft.set(structuredClone(p));
   }
   add() {

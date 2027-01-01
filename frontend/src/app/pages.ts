@@ -1,3 +1,4 @@
+import { Branch } from './core';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -42,6 +43,13 @@ type Form = { value: any; reset(): void };
           <label
             >Mobile<input name="phone" ngModel required pattern="[6-9][0-9]{9}" inputmode="numeric"
           /></label>
+          <label
+            >Branch<select name="branchId" [ngModel]="1" required>
+              @for (b of branches(); track b.id) {
+                <option [ngValue]="b.id">{{ b.name }}</option>
+              }
+            </select></label
+          >
           @if (!trainersPage) {
             <label
               >Trainer<select name="trainerId" [ngModel]="null">
@@ -73,7 +81,7 @@ type Form = { value: any; reset(): void };
             @for (t of trainers(); track t.id) {
               <tr>
                 <td>
-                  <b>{{ t.name }}</b>
+                  <b>{{ t.name }}</b><br /><small class="mute">{{ location(t.branchId) }}</small>
                 </td>
                 <td>{{ t.phone }}</td>
                 <td>{{ t.members }}</td>
@@ -94,7 +102,20 @@ type Form = { value: any; reset(): void };
         </table>
       </div>
     } @else {
-      <div class="row" style="margin-bottom:16px;flex-wrap:nowrap">
+      <div class="row" style="margin-bottom:16px">
+        @if (branches().length > 1) {
+          <select
+            aria-label="Filter by branch"
+            [ngModel]="branchFilter()"
+            (ngModelChange)="branchFilter.set($event)"
+            style="width:auto;max-width:100%"
+          >
+            <option [ngValue]="0">All branches</option>
+            @for (b of branches(); track b.id) {
+              <option [ngValue]="b.id">{{ b.name }}</option>
+            }
+          </select>
+        }
         <input
           placeholder="Search name or mobile"
           aria-label="Search members"
@@ -134,7 +155,9 @@ type Form = { value: any; reset(): void };
                     ><b>{{ m.name }}</b></a
                   >
                 </td>
-                <td>{{ m.phone }}</td>
+                <td>
+                  {{ m.phone }}<br /><small class="mute">{{ location(m.branchId) }}</small>
+                </td>
                 <td>{{ m.goal }}</td>
                 <td [class.bad]="days(m) < 0" [class.gold]="days(m) >= 0 && days(m) <= 7">
                   {{ m.active ? m.validUntil || 'Not paid yet' : 'Blocked' }}
@@ -158,6 +181,13 @@ type Form = { value: any; reset(): void };
     }`,
 })
 export class People {
+  branches = signal<Branch[]>([]);
+  branchFilter = signal(0);
+  location = (id: number) => this.branches().find((b) => b.id === id)?.name;
+  private branchRequest = inject(Api)
+    .get<Branch[]>('/branches')
+    .then((rows) => this.branches.set(rows));
+
   private api = inject(Api);
   private toast = inject(Toast);
   admin = this.api.user()!.role === 'ADMIN';
@@ -175,6 +205,7 @@ export class People {
         f = this.filter();
       return (
         (f === 'all' || (f === 'due' ? d < 0 : f === 'soon' ? d >= 0 && d <= 7 : d >= 0)) &&
+        (!this.branchFilter() || m.branchId === this.branchFilter()) &&
         (m.name + m.phone).toLowerCase().includes(this.query().toLowerCase())
       );
     }),
@@ -248,7 +279,13 @@ export class Templates {
               }
             </select></label
           >
-          <button class="btn" [disabled]="f.invalid || busy()">Add class</button>
+          <label
+            >Branch<select name="branchId" [ngModel]="1" required>
+              @for (b of branches(); track b.id) {
+                <option [ngValue]="b.id">{{ b.name }}</option>
+              }
+            </select></label
+          ><button class="btn" [disabled]="f.invalid || busy()">Add class</button>
         </div>
       </form>
     }
@@ -260,7 +297,8 @@ export class Templates {
             <span class="num gold" style="font-size:26px">{{ clockTime(c.startTime) }}</span>
           </div>
           <p style="margin:14px 0">
-            {{ shortDate(c.date) }} · {{ c.trainer || 'The Sweat Zone' }}<br />
+            {{ shortDate(c.date) }} · {{ c.trainer || 'The Sweat Zone' }} · {{ location(c.branchId)
+            }}<br />
             <span class="mute"
               >{{ c.capacity - c.booked }} of {{ c.capacity }} spots left ·
               {{ c.waiting }} waiting</span
@@ -308,6 +346,13 @@ export class Templates {
     </div>`,
 })
 export class Classes {
+  branches = signal<Branch[]>([]);
+  branchFilter = signal(0);
+  location = (id: number) => this.branches().find((b) => b.id === id)?.name;
+  private branchRequest = inject(Api)
+    .get<Branch[]>('/branches')
+    .then((rows) => this.branches.set(rows));
+
   private api = inject(Api);
   private toast = inject(Toast);
   role = this.api.user()!.role;
@@ -368,6 +413,19 @@ export class Classes {
         <span class="num gold" style="font-size:40px">{{ money(total()) }}</span>
       </div>
       <div class="fields" style="margin-bottom:18px">
+        @if (branches().length > 1) {
+          <select
+            aria-label="Filter by branch"
+            [ngModel]="branchFilter()"
+            (ngModelChange)="branchFilter.set($event)"
+            style="width:auto;max-width:100%"
+          >
+            <option [ngValue]="0">All branches</option>
+            @for (b of branches(); track b.id) {
+              <option [ngValue]="b.id">{{ b.name }}</option>
+            }
+          </select>
+        }
         <label
           >From<input type="date" [ngModel]="from()" (ngModelChange)="from.set($event)"
         /></label>
@@ -396,7 +454,7 @@ export class Classes {
               <th>Receipt</th>
               <th>Date</th>
               <th>Member</th>
-              <th>Membership</th>
+              <th>Item</th>
               <th>Paid by</th>
               <th>Amount</th>
             </tr>
@@ -405,7 +463,9 @@ export class Classes {
             @for (p of filtered(); track p.id) {
               <tr>
                 <td>TSZ-{{ p.id }}</td>
-                <td>{{ p.paidOn }}</td>
+                <td>
+                  {{ p.paidOn }}<br /><small class="mute">{{ location(p.branchId) }}</small>
+                </td>
                 <td>{{ names()[p.memberId] }}</td>
                 <td>{{ p.membershipName }}</td>
                 <td>{{ p.mode }}</td>
@@ -425,7 +485,13 @@ export class Classes {
       <div class="head"><h1>Expenses</h1></div>
       <form class="panel" #f="ngForm" (ngSubmit)="add(f)">
         <div class="fields">
-          <label>What was it for<input name="title" ngModel required /></label
+          <label
+            >Branch<select name="branchId" [ngModel]="1" required>
+              @for (b of branches(); track b.id) {
+                <option [ngValue]="b.id">{{ b.name }}</option>
+              }
+            </select></label
+          ><label>What was it for<input name="title" ngModel required /></label
           ><label>Amount (₹)<input name="amount" type="number" ngModel required min="1" /></label
           ><button class="btn" [disabled]="f.invalid || busy()">Add expense</button>
         </div>
@@ -435,7 +501,9 @@ export class Classes {
           @for (e of rows(); track e.id) {
             <li class="between">
               <span
-                >{{ e.title }}<br /><span class="mute">{{ e.spentOn }}</span></span
+                >{{ e.title }}<br /><span class="mute"
+                  >{{ e.spentOn }} · {{ location(e.branchId) }}</span
+                ></span
               ><span class="row"
                 >{{ money(e.amount)
                 }}<button class="btn ghost small" (click)="remove(e.id)">Remove</button></span
@@ -501,6 +569,13 @@ export class Classes {
   }`,
 })
 export class Ledger {
+  branches = signal<Branch[]>([]);
+  branchFilter = signal(0);
+  location = (id: number) => this.branches().find((b) => b.id === id)?.name;
+  private branchRequest = inject(Api)
+    .get<Branch[]>('/branches')
+    .then((rows) => this.branches.set(rows));
+
   private api = inject(Api);
   page = inject(Router).url.split('?')[0].split('/').pop()!;
   money = money;
@@ -511,6 +586,7 @@ export class Ledger {
   to = signal('');
   search = signal('');
   clear() {
+    this.branchFilter.set(0);
     this.method.set('');
     this.from.set('');
     this.to.set('');
@@ -519,6 +595,7 @@ export class Ledger {
   filtered = computed<Payment[]>(() =>
     this.rows().filter(
       (p: Payment) =>
+        (!this.branchFilter() || p.branchId === this.branchFilter()) &&
         (!this.method() || p.mode === this.method()) &&
         (!this.from() || p.paidOn >= this.from()) &&
         (!this.to() || p.paidOn <= this.to()) &&
@@ -573,7 +650,7 @@ export class Ledger {
         .replaceAll('"', '""') +
       '"';
     const lines = [
-      ['Receipt', 'Date', 'Member', 'Membership', 'Paid by', 'Amount'],
+      ['Receipt', 'Date', 'Member', 'Item', 'Paid by', 'Amount', 'Branch'],
       ...this.filtered().map((p) => [
         'TSZ-' + p.id,
         p.paidOn,
@@ -581,6 +658,7 @@ export class Ledger {
         p.membershipName,
         p.mode,
         p.amount,
+        this.location(p.branchId),
       ]),
     ];
     const a = document.createElement('a');

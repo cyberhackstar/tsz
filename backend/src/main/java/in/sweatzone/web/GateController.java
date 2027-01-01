@@ -32,7 +32,7 @@ public class GateController {
     @PreAuthorize("hasRole('MEMBER')")
     @Transactional
     public Pass issue() {
-        var m = users.lockById(access.me().getId()).orElseThrow(Access::notFound);
+        var m = users.lockById(access.currentId()).orElseThrow(Access::notFound);
         if (m.getValidUntil() == null || m.getValidUntil().isBefore(LocalDate.now(clock))) {
             throw bad("Renew your membership before requesting a pass");
         }

@@ -1,6 +1,6 @@
 # The Sweat Zone by Abhishek
 
-A single-club application for Tonk Road, Jaipur. The public site, front desk and member accounts use one Spring Boot API. Angular 22 serves the interface and PostgreSQL 17 stores club records. Dates and class cutoffs use Asia/Kolkata.
+A multi-branch application for The Sweat Zone, based at Tonk Road, Jaipur. The public site, front desk and member accounts use one Spring Boot API. Angular 22 serves the interface and PostgreSQL 17 stores club records. Dates and class cutoffs use Asia/Kolkata.
 
 ## Walk through the club
 
@@ -53,4 +53,16 @@ Playwright starts a fresh demo API on 8080 and Angular on 4300. Stop other local
 
 See [the deployment guide](ops/DEPLOY.md) before starting Compose. Production uses Flyway and schema validation. Upgrades from the original Hibernate-managed schema require a verified backup and a one-time baseline.
 
-Razorpay payment links are optional. Without the three credentials the front desk can still record cash, UPI and card receipts. WhatsApp actions open a draft for staff review. Automated outbound messages, OTP login, automatic refunds and multi-branch accounting are outside this release.
+Razorpay payment links are optional. Without the three credentials the front desk can still record cash, UPI and card receipts. WhatsApp actions open a draft for staff review. Optional renewal reminders require member permission and a configured provider. The current app supports one business with shared pricing and multiple branches. OTP login, automatic refunds, statutory accounting and separate franchise tenants are outside this release.
+
+## Walk through the business tools
+
+1. Sign in as owner. Open **Business insights** and select a branch and a 7, 30 or 90-day period. Compare collections, expenses and visits. Move the renewal slider to estimate collections from members whose plans expire today or within the next 29 days. The slider changes a scenario, never a receipt.
+2. Open the public site with `?utm_source=instagram`. Request a visit. **Follow-ups** prioritises open enquiries, unpaid accounts, recent attendance gaps and memberships around expiry. Log an outcome, verify it under **Scheduled**, then open **Enquiries** to enrol the visitor. Recording their first positive receipt updates campaign conversion.
+3. Go to **Club settings**. Add a branch to publish its address and phone. Assign a home branch to a new member. The name appears on class listings and the contact block follows the selected branch. All branches share a directory, plans, trainers and class access. The owner can also review recent changes and end an account’s sessions.
+4. Under **Personal training**, select Aarav, confirm receipt of a sample payment and credit a pack. As Coach Vikram, publish an open hour. As Aarav, book a session, check the credit balance and cancel it before the start. See the receipt under **Payments**. Pack sales never extend a gym membership.
+5. Open **My rhythm** as Aarav. Change the weekly target, view personal bests and choose reminder and AI permissions. In the trainer account, choose **Members → Aarav Sharma → Workout → Match template**. Review the selected template, edit it and save or discard. The same workflow is available for nutrition templates.
+6. Under **Payroll**, select a completed month and enter a base amount and commission percentage. Posting records a payment already made. It creates one locked expense and a private statement under the trainer’s **My pay** page. The demo uses fictional records.
+7. Install the web app from a supported phone browser over HTTPS. Launch it from the home screen. An offline visit shows a reconnect page. Accounts, bookings and QR access need a live connection.
+
+See [the operations guide](ops/CLUB.md) for metric definitions, opt-in services, hardware pairing and release tests.

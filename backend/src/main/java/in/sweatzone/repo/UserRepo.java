@@ -14,4 +14,6 @@ public interface UserRepo extends JpaRepository<User, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = ?1")
     Optional<User> lockById(Long id);
+    Optional<User> findByBadge(String badge);
+    List<User> findByActiveTrueAndRemindersTrueAndValidUntil(LocalDate date);
 }

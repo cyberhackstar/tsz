@@ -3,6 +3,11 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   LucideDynamicIcon,
   LucideLayoutDashboard,
+  LucideChartNoAxesCombined,
+  LucideCalendarClock,
+  LucideListChecks,
+  LucideSettings,
+  LucideTarget,
   LucideUsers,
   LucideDumbbell,
   LucideCalendarDays,
@@ -32,26 +37,34 @@ const members: Entry = ['members', 'Members', LucideUsers];
 const classes: Entry = ['classes', 'Classes', LucideCalendarDays];
 const library: Entry = ['templates', 'Plan library', LucideNotebookText];
 const scan: Entry = ['gate', 'Scan pass', LucideScanLine];
+const training: Entry = ['training', 'Personal training', LucideCalendarClock];
 const menu: Record<Role, Entry[]> = {
   ADMIN: [
     home,
     members,
     scan,
+    ['business', 'Business insights', LucideChartNoAxesCombined],
+    ['follow-ups', 'Follow-ups', LucideListChecks],
     ['leads', 'Enquiries', LucideInbox],
     classes,
+    training,
     ['trainers', 'Trainers', LucideDumbbell],
     library,
     ['payments', 'Payments', LucideWallet],
     ['expenses', 'Expenses', LucideReceipt],
     ['memberships', 'Pricing', LucideTag],
+    ['payroll', 'Payroll', LucideWallet],
     ['announcements', 'Notices', LucideMegaphone],
+    ['control', 'Club settings', LucideSettings],
   ],
-  TRAINER: [home, members, classes, scan, library],
+  TRAINER: [home, members, classes, scan, training, library, ['payroll', 'My pay', LucideWallet]],
   MEMBER: [
     ['home', 'Today', LucideLayoutDashboard],
     ['me/workout', 'Workout', LucideDumbbell],
     ['gate', 'Gym pass', LucideQrCode],
     classes,
+    training,
+    ['routine', 'My rhythm', LucideTarget],
     ['me/diet', 'Nutrition', LucideUtensils],
     ['me/progress', 'Progress', LucideActivity],
     ['me/journal', 'Coaching', LucideMessagesSquare],
@@ -82,6 +95,20 @@ const menu: Record<Role, Entry[]> = {
       <div class="context">{{ role() }} workspace</div>
       <nav aria-label="All pages">
         @for (item of items(); track item[0]) {
+          @if (
+            api.user()?.role === 'ADMIN' &&
+            (item[0] === 'classes' || item[0] === 'payments' || item[0] === 'announcements')
+          ) {
+            <div class="group">
+              {{
+                item[0] === 'classes'
+                  ? 'Coaching'
+                  : item[0] === 'payments'
+                    ? 'Finance'
+                    : 'Management'
+              }}
+            </div>
+          }
           <a
             [routerLink]="'/app/' + item[0]"
             routerLinkActive="on"
@@ -103,8 +130,7 @@ const menu: Record<Role, Entry[]> = {
         <a routerLink="/" aria-label="Public site"><tsz-brand /></a>
         <span class="context">The Sweat Zone &nbsp; / &nbsp; Jaipur</span>
         <div class="row">
-          <span class="mute">{{ date }}</span
-          ><button
+          <span class="mute">{{ date }}</span><button
             class="avatar"
             [attr.aria-label]="api.user()?.name + ' account'"
             (click)="more.set(true)"
@@ -116,7 +142,7 @@ const menu: Record<Role, Entry[]> = {
       <main><router-outlet /></main>
     </div>
     <nav class="bottom" aria-label="Quick links">
-      @for (item of items().slice(0, 4); track item[0]) {
+      @for (item of quick(); track item[0]) {
         <a [routerLink]="'/app/' + item[0]" routerLinkActive="on" (click)="more.set(false)">
           <svg [lucideIcon]="item[2]" size="20" />{{ item[1] }}
         </a>
@@ -151,7 +177,7 @@ const menu: Record<Role, Entry[]> = {
       padding-inline: 8px;
     }
     aside .context {
-      margin: 40px 0 15px 12px;
+      margin: 25px 0 12px 12px;
       color: var(--gold);
     }
     .context {
@@ -164,7 +190,7 @@ const menu: Record<Role, Entry[]> = {
     nav {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 1px;
     }
     nav a,
     .account button {
@@ -181,6 +207,24 @@ const menu: Record<Role, Entry[]> = {
     nav a:hover {
       color: var(--gold);
       background: #ffd32610;
+    }
+    .group {
+      font-size: 10px;
+      margin: 13px 12px 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: #aaaab0;
+      font-weight: 750;
+    }
+    @media (min-width: 861px) {
+      aside nav a {
+        padding: 7px 12px;
+        font-size: 13px;
+      }
+      aside {
+        scrollbar-width: thin;
+        scrollbar-color: #46464b transparent;
+      }
     }
     .account {
       margin-top: auto;
@@ -312,6 +356,13 @@ export class Shell {
   api = inject(Api);
   more = signal(false);
   items = computed(() => (this.api.user() ? menu[this.api.user()!.role] : []));
+  quick = computed(() =>
+    this.items()
+      .slice(0, 4)
+      .map(
+        ([route, name, icon]) => [route, route === 'business' ? 'Insights' : name, icon] as Entry,
+      ),
+  );
   initials = computed(() =>
     this.api
       .user()

@@ -22,4 +22,8 @@ public class Payment {
     private String membershipName;
     private LocalDate paidOn;
     private LocalDate validUntil;
+    @org.hibernate.annotations.ColumnDefault("1")
+    @Column(nullable=false) private long branchId = 1;
+    private Long coachId;
+    @org.hibernate.annotations.ColumnDefault("false") private boolean training;
 }

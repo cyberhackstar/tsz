@@ -62,6 +62,7 @@ public class ActivityController {
         }
         var visit = new Attendance();
         visit.setMemberId(id);
+        visit.setBranchId(member.getBranchId());
         visit.setDate(today);
         visit.setTime(LocalTime.now(clock).withSecond(0).withNano(0));
         return attendance.save(visit);

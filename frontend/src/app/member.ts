@@ -1,3 +1,4 @@
+import { Branch } from './core';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -73,7 +74,13 @@ interface Lift {
             @if (role() === 'ADMIN') {
               <form #f="ngForm" (ngSubmit)="saveDetails()">
                 <div class="fields">
-                  <label>Name<input name="name" [(ngModel)]="form.name" required /></label>
+                  <label
+                    >Branch<select name="branchId" [(ngModel)]="form.branchId" required>
+                      @for (b of branches(); track b.id) {
+                        <option [ngValue]="b.id">{{ b.name }}</option>
+                      }
+                    </select></label
+                  ><label>Name<input name="name" [(ngModel)]="form.name" required /></label>
                   <label
                     >Mobile<input
                       name="phone"
@@ -124,8 +131,7 @@ interface Lift {
             <ul class="list">
               @for (v of visits().slice(0, 8); track v.date) {
                 <li class="between">
-                  <span>{{ v.date }}</span
-                  ><span class="mute">{{ v.time.slice(0, 5) }}</span>
+                  <span>{{ v.date }}</span><span class="mute">{{ v.time.slice(0, 5) }}</span>
                 </li>
               } @empty {
                 <li class="mute">No visits yet.</li>
@@ -157,8 +163,7 @@ interface Lift {
             <ul class="list">
               @for (b of bests(); track b[0]) {
                 <li class="between">
-                  <span>{{ b[0] }}</span
-                  ><b class="gold">{{ b[1] }} kg</b>
+                  <span>{{ b[0] }}</span><b class="gold">{{ b[1] }} kg</b>
                 </li>
               } @empty {
                 <li class="mute">Log a lift to start tracking.</li>
@@ -198,8 +203,7 @@ interface Lift {
               />
             </svg>
             <div class="between mute">
-              <span>{{ weights()[0].date }}</span
-              ><span>{{ weights().at(-1)?.date }}</span>
+              <span>{{ weights()[0].date }}</span><span>{{ weights().at(-1)?.date }}</span>
             </div>
           </div>
         }
@@ -255,11 +259,14 @@ interface Lift {
               <h2>The Sweat Zone · Payment receipt</h2>
               <b>TSZ-{{ p.id }}</b>
             </div>
-            <p>3, 4, Shanti Vihar, Kalyan Nagar, Tonk Road, Jaipur · 89478 89695</p>
+            <p>{{ receiptLocation(p.branchId) }}</p>
             <ul class="list">
               <li>Member · {{ m.name }} (#{{ m.id }})</li>
               <li>Received · {{ p.paidOn }} via {{ p.mode }}</li>
-              <li>Membership · {{ p.membershipName }}, valid until {{ p.validUntil }}</li>
+              <li>
+                {{ p.training ? 'Session pack' : 'Membership' }} · {{ p.membershipName }}, valid
+                until {{ p.validUntil }}
+              </li>
               <li>
                 <b>Amount paid · {{ money(p.amount) }}</b>
               </li>
@@ -297,7 +304,7 @@ interface Lift {
             <thead>
               <tr>
                 <th>Date</th>
-                <th>Membership</th>
+                <th>Item</th>
                 <th>Paid by</th>
                 <th>Amount</th>
                 <th>Valid until</th>
@@ -327,6 +334,16 @@ interface Lift {
   }`,
 })
 export class Member {
+  branches = signal<Branch[]>([]);
+  receiptLocation(id: number) {
+    const b = this.branches().find((row) => row.id === id);
+    return b ? b.address + ' · ' + b.phone : 'The Sweat Zone';
+  }
+  location = (id: number) => this.branches().find((b) => b.id === id)?.name;
+  private branchRequest = inject(Api)
+    .get<Branch[]>('/branches')
+    .then((rows) => this.branches.set(rows));
+
   id = input<string>();
   tab = input<string>();
   private api = inject(Api);

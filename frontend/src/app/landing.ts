@@ -24,8 +24,15 @@ import { Api, Membership, money, today, shortDate, clockTime } from './core';
 import { Brand } from './brand';
 
 interface Club {
+  branches: import('./core').Branch[];
   plans: Membership[];
-  sessions: { name: string; date: string; startTime: string; remaining: number }[];
+  sessions: {
+    name: string;
+    date: string;
+    startTime: string;
+    branchId: number;
+    remaining: number;
+  }[];
 }
 const programs = [
   {
@@ -98,6 +105,26 @@ export class Landing {
   menu = signal(false);
   selected = signal<number | null>(null);
   club = signal<Club | null>(null);
+  branchId = signal(1);
+  location = computed(() => this.club()?.branches.find((b) => b.id === this.branchId()));
+  schedule = computed(
+    () => this.club()?.sessions.filter((s) => s.branchId === this.branchId()) ?? [],
+  );
+  changeBranch(id: number) {
+    this.branchId.set(id);
+    this.day.set(this.days()[0] ?? '');
+    this.sent.set(false);
+  }
+  source() {
+    const source = new URLSearchParams(location.search).get('utm_source')?.trim() || 'Website';
+    return /^[a-zA-Z0-9 _.-]{1,60}$/.test(source) ? source : 'Website';
+  }
+  maps(address: string) {
+    return (
+      'https://www.google.com/maps/search/?api=1&query=' +
+      encodeURIComponent('The Sweat Zone ' + address)
+    );
+  }
   offline = signal(false);
   busy = signal(false);
   sent = signal(false);
@@ -107,9 +134,9 @@ export class Landing {
   shortDate = shortDate;
   clockTime = clockTime;
   monthly = computed(() => this.club()?.plans.find((p) => p.months === 1));
-  days = computed(() => [...new Set(this.club()?.sessions.map((s) => s.date))]);
+  days = computed(() => [...new Set(this.schedule().map((s) => s.date))]);
   day = signal('');
-  sessions = computed(() => this.club()?.sessions.filter((s) => s.date === this.day()));
+  sessions = computed(() => this.schedule().filter((s) => s.date === this.day()));
   goals = [
     'General fitness',
     'Build muscle',
@@ -159,6 +186,8 @@ export class Landing {
     try {
       await this.api.post('/public/leads', {
         ...this.lead,
+        branchId: this.branchId(),
+        source: this.source(),
         visitDate: this.lead.visitDate || null,
       });
       this.sent.set(true);

@@ -13,6 +13,16 @@
         >{{ owner ? 'Manage members' : 'My members' }} <svg lucideArrowUpRight size="17"
       /></a>
     }
+    @if (owner) {
+      <a class="btn ghost" routerLink="/app/business"
+        >Business insights <svg lucideArrowUpRight size="17"
+      /></a>
+    }
+    @if (member) {
+      <a class="btn ghost" routerLink="/app/routine"
+        >My rhythm <svg lucideArrowUpRight size="17"
+      /></a>
+    }
     <a class="btn" routerLink="/app/gate">
       @if (member) {
         <svg lucideQrCode size="18" />My gym pass
@@ -129,8 +139,7 @@
             <li>
               <a class="between" [routerLink]="['/app/members', m.id]">
                 <div>
-                  <b>{{ m.name }}</b
-                  ><br /><small class="mute">{{
+                  <b>{{ m.name }}</b><br /><small class="mute">{{
                     m.lastVisit ? 'Last visit ' + shortDate(m.lastVisit) : 'No visits yet'
                   }}</small>
                 </div>
@@ -182,8 +191,7 @@
           <li>
             <a class="between" routerLink="/app/classes"
               ><div>
-                <b>{{ s.name }}</b
-                ><br /><small class="mute"
+                <b>{{ s.name }}</b><br /><small class="mute"
                   >{{ shortDate(s.date) }} · {{ clockTime(s.startTime) }}</small
                 >
               </div>
@@ -219,8 +227,7 @@
       @for (n of notices(); track n.id) {
         <li>
           <div class="between">
-            <b>{{ n.title }}</b
-            ><small class="mute">{{ shortDate(n.createdOn) }}</small>
+            <b>{{ n.title }}</b><small class="mute">{{ shortDate(n.createdOn) }}</small>
           </div>
           <p>{{ n.body }}</p>
         </li>

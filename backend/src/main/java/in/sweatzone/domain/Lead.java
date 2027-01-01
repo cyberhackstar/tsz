@@ -23,4 +23,8 @@ public class Lead {
     private LocalDate followUp;
     @Column(length=500) private String notes;
     private Long memberId;
+    @org.hibernate.annotations.ColumnDefault("1")
+    @Column(nullable=false) private long branchId = 1;
+    @org.hibernate.annotations.ColumnDefault("'Website'")
+    @Column(length=60,nullable=false) private String source = "Website";
 }
