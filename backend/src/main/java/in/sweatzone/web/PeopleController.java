@@ -1,0 +1,141 @@
+package in.sweatzone.web;
+
+import static in.sweatzone.security.Access.bad;
+import static in.sweatzone.security.Access.notFound;
+
+import in.sweatzone.domain.*;
+import in.sweatzone.repo.*;
+import in.sweatzone.security.Access;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.time.*;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.security.SecureRandom;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+@RestController
+@RequestMapping("/api")
+@RequiredArgsConstructor
+public class PeopleController {
+    private static final String TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+
+    private final UserRepo users;
+    private final PasswordEncoder passwords;
+    private final Access access;
+    private final Clock clock;
+    private final SecureRandom random = new SecureRandom();
+
+    public record Person(@NotBlank String name, @Pattern(regexp = "[6-9][0-9]{9}", message = "Enter a 10-digit mobile number") String phone,
+            Long trainerId, String goal, @Min(50) @Max(250) Integer heightCm, Boolean active) {}
+    public record Created(UserView user, String temporaryPassword) {}
+
+    @GetMapping("/members")
+    @PreAuthorize("hasAnyRole('ADMIN','TRAINER')")
+    public List<UserView> members() {
+        var me = access.me();
+        var list = me.getRole() == Role.ADMIN
+            ? users.findByRoleOrderByName(Role.MEMBER)
+            : users.findByRoleAndTrainerIdOrderByName(Role.MEMBER, me.getId());
+        return list.stream().map(UserView::of).toList();
+    }
+
+    @GetMapping("/members/{id}")
+    public UserView member(@PathVariable Long id) {
+        return UserView.of(access.member(id));
+    }
+
+    @GetMapping("/trainers")
+    public List<Map<String, Object>> trainers() {
+        boolean admin = access.me().getRole() == Role.ADMIN;
+        return users.findByRoleOrderByName(Role.TRAINER).stream()
+            .map(t -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", t.getId());
+                m.put("name", t.getName());
+                m.put("active", t.isActive());
+                if (admin) {
+                    m.put("phone", t.getPhone());
+                    m.put("members", users.findByRoleAndTrainerIdOrderByName(Role.MEMBER, t.getId()).size());
+                }
+                return m;
+            }).toList();
+    }
+
+    @PostMapping("/members")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Created addMember(@Valid @RequestBody Person body) {
+        return create(body, Role.MEMBER);
+    }
+
+    @PostMapping("/trainers")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Created addTrainer(@Valid @RequestBody Person body) {
+        return create(body, Role.TRAINER);
+    }
+
+    @PutMapping("/users/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserView update(@PathVariable Long id, @Valid @RequestBody Person body) {
+        var user = editable(id);
+        users.findByPhone(body.phone()).filter(other -> !other.getId().equals(id)).ifPresent(other -> {
+            throw bad("That mobile number is already in use");
+        });
+        apply(user, body);
+        if (body.active() != null) {
+            user.setActive(body.active());
+        }
+        return UserView.of(users.save(user));
+    }
+
+    @PostMapping("/users/{id}/reset-password")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Created reset(@PathVariable Long id) {
+        var user = editable(id);
+        var temp = temporary(user);
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        return new Created(UserView.of(users.save(user)), temp);
+    }
+
+    private User editable(Long id) {
+        return users.findById(id).filter(u -> u.getRole() != Role.ADMIN).orElseThrow(() -> notFound());
+    }
+
+    private Created create(Person body, Role role) {
+        if (users.findByPhone(body.phone()).isPresent()) {
+            throw bad("That mobile number is already in use");
+        }
+        var user = new User();
+        user.setRole(role);
+        user.setJoinedOn(LocalDate.now(clock));
+        apply(user, body);
+        var temp = temporary(user);
+        return new Created(UserView.of(users.save(user)), temp);
+    }
+
+    private void apply(User user, Person body) {
+        if (body.trainerId() != null) {
+            users.findById(body.trainerId()).filter(t -> t.getRole() == Role.TRAINER)
+                .orElseThrow(() -> bad("Unknown trainer"));
+        }
+        user.setName(body.name().trim());
+        user.setPhone(body.phone());
+        user.setGoal(body.goal());
+        user.setHeightCm(body.heightCm());
+        user.setTrainerId(user.getRole() == Role.MEMBER ? body.trainerId() : null);
+    }
+
+    private String temporary(User user) {
+        var temp = new StringBuilder();
+        for (int i = 0; i < 10; i++) {
+            temp.append(TEMP_ALPHABET.charAt(random.nextInt(TEMP_ALPHABET.length())));
+        }
+        user.setPasswordHash(passwords.encode(temp));
+        user.setMustChangePassword(true);
+        return temp.toString();
+    }
+}

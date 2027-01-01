@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: sweatzone
+      POSTGRES_USER: sweatzone
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sweatzone"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/sweatzone
+      DB_USER: sweatzone
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      ADMIN_PHONE: ${ADMIN_PHONE:?set ADMIN_PHONE in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+  web:
+    build: ./frontend
+    ports: ["8088:80"]
+    depends_on: [backend]
+    restart: unless-stopped
+volumes:
+  pgdata:

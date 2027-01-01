@@ -1,0 +1,111 @@
+package in.sweatzone.web;
+
+import static in.sweatzone.security.Access.bad;
+import static in.sweatzone.security.Access.notFound;
+
+import in.sweatzone.domain.*;
+import in.sweatzone.repo.*;
+import in.sweatzone.security.Access;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.time.*;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.stream.IntStream;
+
+/** Enquiries, announcements and the dashboard numbers. */
+@RestController
+@RequestMapping("/api")
+@RequiredArgsConstructor
+public class DeskController {
+    private final LeadRepo leads;
+    private final AnnouncementRepo announcements;
+    private final UserRepo users;
+    private final PaymentRepo payments;
+    private final ExpenseRepo expenses;
+    private final AttendanceRepo attendance;
+    private final Clock clock;
+
+    public record LeadForm(@NotBlank @Size(max = 80) String name,
+            @Pattern(regexp = "[6-9][0-9]{9}", message = "Enter a 10-digit mobile number") String phone,
+            @Size(max = 80) String goal) {}
+    public record LeadStatus(@Pattern(regexp = "NEW|CONTACTED|JOINED|CLOSED") @NotNull String status) {}
+    public record Note(@NotBlank @Size(max = 120) String title, @NotBlank @Size(max = 1000) String body) {}
+    public record Day(LocalDate date, long visits) {}
+    public record Month(String month, long income, long expense) {}
+    public record Dashboard(long activeMembers, long expiringSoon, long expired, long newLeads,
+            long checkInsToday, List<Day> week, List<Month> months) {}
+
+    @PostMapping("/public/leads")
+    public void enquire(@Valid @RequestBody LeadForm form) {
+        var lead = new Lead();
+        lead.setName(form.name().trim());
+        lead.setPhone(form.phone());
+        lead.setGoal(form.goal());
+        lead.setStatus("NEW");
+        lead.setCreatedOn(LocalDate.now(clock));
+        leads.save(lead);
+    }
+
+    @GetMapping("/leads")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<Lead> leads() {
+        return leads.findAllByOrderByIdDesc();
+    }
+
+    @PutMapping("/leads/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Lead status(@PathVariable Long id, @Valid @RequestBody LeadStatus body) {
+        var lead = leads.findById(id).orElseThrow(() -> notFound());
+        lead.setStatus(body.status());
+        return leads.save(lead);
+    }
+
+    @GetMapping("/announcements")
+    public List<Announcement> announcements() {
+        return announcements.findAllByOrderByIdDesc();
+    }
+
+    @PostMapping("/announcements")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Announcement announce(@Valid @RequestBody Note note) {
+        var a = new Announcement();
+        a.setTitle(note.title());
+        a.setBody(note.body());
+        a.setCreatedOn(LocalDate.now(clock));
+        return announcements.save(a);
+    }
+
+    @DeleteMapping("/announcements/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public void remove(@PathVariable Long id) {
+        announcements.deleteById(id);
+    }
+
+    @GetMapping("/dashboard")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Dashboard dashboard() {
+        var today = LocalDate.now(clock);
+        var members = users.findByRoleOrderByName(Role.MEMBER).stream().filter(User::isActive).toList();
+        long active = members.stream().filter(m -> m.getValidUntil() != null && !m.getValidUntil().isBefore(today)).count();
+        long soon = members.stream().filter(m -> m.getValidUntil() != null && !m.getValidUntil().isBefore(today)
+            && !m.getValidUntil().isAfter(today.plusDays(7))).count();
+        var visits = attendance.findByDateBetween(today.minusDays(6), today);
+        var week = IntStream.rangeClosed(0, 6).mapToObj(i -> today.minusDays(6 - i))
+            .map(d -> new Day(d, visits.stream().filter(v -> v.getDate().equals(d)).count())).toList();
+        var allPayments = payments.findAll();
+        var allExpenses = expenses.findAll();
+        var months = IntStream.rangeClosed(0, 5).mapToObj(i -> YearMonth.from(today).minusMonths(5 - i))
+            .map(m -> new Month(m.toString(),
+                allPayments.stream().filter(p -> YearMonth.from(p.getPaidOn()).equals(m)).mapToLong(Payment::getAmount).sum(),
+                allExpenses.stream().filter(e -> YearMonth.from(e.getSpentOn()).equals(m)).mapToLong(Expense::getAmount).sum()))
+            .toList();
+        return new Dashboard(active, soon, members.size() - active,
+            leads.findAll().stream().filter(l -> "NEW".equals(l.getStatus())).count(),
+            week.get(6).visits(), week, months);
+    }
+}

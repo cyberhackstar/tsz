@@ -1,0 +1,174 @@
+package in.sweatzone.config;
+
+import in.sweatzone.domain.*;
+import in.sweatzone.repo.*;
+import java.time.*;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+
+/** Creates the first owner account. With the "demo" profile it also adds sample data. */
+@Component
+@RequiredArgsConstructor
+public class Bootstrap implements ApplicationRunner {
+    private final UserRepo users;
+    private final MembershipRepo memberships;
+    private final PaymentRepo payments;
+    private final AttendanceRepo attendance;
+    private final ProgressRepo progress;
+    private final PlanRepo plans;
+    private final GymClassRepo classes;
+    private final AnnouncementRepo announcements;
+    private final PasswordEncoder passwords;
+    private final Environment env;
+    private final Clock clock;
+
+    @Value("${app.admin-phone}")
+    private String adminPhone;
+
+    @Value("${app.admin-password}")
+    private String adminPassword;
+
+    @Override
+    public void run(ApplicationArguments args) {
+        if (memberships.count() == 0) {
+            membership("Monthly", 1, 1200);
+        }
+        if (users.existsByRole(Role.ADMIN)) {
+            return;
+        }
+        if (env.acceptsProfiles(Profiles.of("demo"))) {
+            demo();
+        } else {
+            if (!adminPhone.matches("[6-9][0-9]{9}") || adminPassword.length() < 10) {
+                throw new IllegalStateException("Set ADMIN_PHONE and an ADMIN_PASSWORD of 10 or more characters");
+            }
+            user("Owner", adminPhone, adminPassword, Role.ADMIN, null);
+        }
+    }
+
+    private void demo() {
+        var today = LocalDate.now(clock);
+        user("Owner", "9000000000", "demo1234", Role.ADMIN, null);
+        var coach = user("Coach Vikram", "9000000010", "demo1234", Role.TRAINER, null);
+        var names = List.of("Aarav Sharma", "Priya Meena", "Rohit Jain", "Neha Gupta", "Kabir Singh");
+        int[] validFor = {21, 4, -6, 60, 12};
+        for (int i = 0; i < names.size(); i++) {
+            var m = user(names.get(i), "900000000" + (i + 1), "demo1234", Role.MEMBER, i < 3 ? coach.getId() : null);
+            m.setValidUntil(today.plusDays(validFor[i]));
+            m.setGoal(i % 2 == 0 ? "Build muscle" : "Lose weight");
+            m.setHeightCm(165 + i * 3);
+            users.save(m);
+            var pay = new Payment();
+            pay.setMemberId(m.getId());
+            pay.setAmount(1200);
+            pay.setMode(i % 2 == 0 ? "UPI" : "Cash");
+            pay.setMembershipName("Monthly");
+            pay.setPaidOn(today.minusDays(i * 17L));
+            pay.setValidUntil(m.getValidUntil());
+            payments.save(pay);
+            for (int d = i; d < 7; d += 2) {
+                var visit = new Attendance();
+                visit.setMemberId(m.getId());
+                visit.setDate(today.minusDays(d + 1L));
+                visit.setTime(LocalTime.of(7, 15));
+                attendance.save(visit);
+            }
+            if (i == 0) {
+                for (int w = 5; w >= 0; w--) {
+                    var p = new Progress();
+                    p.setMemberId(m.getId());
+                    p.setDate(today.minusWeeks(w));
+                    p.setWeightKg(68.0 + (5 - w) * 0.6);
+                    progress.save(p);
+                }
+                plan(PlanType.WORKOUT, m.getId(), coach.getId(), "Strength, three days", List.of(
+                    exercise("Monday", "Chest", "Bench press", 4, "8"),
+                    exercise("Monday", "Triceps", "Rope pushdown", 3, "12"),
+                    exercise("Wednesday", "Back", "Deadlift", 4, "5"),
+                    exercise("Friday", "Legs", "Back squat", 4, "8")));
+                plan(PlanType.DIET, m.getId(), coach.getId(), "Vegetarian muscle gain", List.of(
+                    food("Daily", "Breakfast", "Poha with peanuts", "1 plate", 350, 10),
+                    food("Daily", "Lunch", "Roti, dal and paneer", "3 roti, 1 bowl each", 750, 35),
+                    food("Daily", "Evening", "Curd and banana", "1 bowl, 2 pieces", 320, 12),
+                    food("Daily", "Dinner", "Rice, rajma and salad", "1 plate", 600, 22)));
+            }
+        }
+        var day = today.plusDays(1).getDayOfWeek();
+        for (var spec : List.of("Yoga|06:00|20", "Zumba and aerobics|17:30|25", "HIIT|19:00|18")) {
+            var part = spec.split("\\|");
+            var c = new GymClass();
+            c.setName(part[0]);
+            c.setDayOfWeek(day);
+            c.setStartTime(LocalTime.parse(part[1]));
+            c.setCapacity(Integer.parseInt(part[2]));
+            c.setTrainerId(coach.getId());
+            classes.save(c);
+        }
+        var a = new Announcement();
+        a.setTitle("Sample announcement");
+        a.setBody("Notices you post appear here for trainers and members.");
+        a.setCreatedOn(today);
+        announcements.save(a);
+    }
+
+    private User user(String name, String phone, String password, Role role, Long trainerId) {
+        var u = new User();
+        u.setName(name);
+        u.setPhone(phone);
+        u.setPasswordHash(passwords.encode(password));
+        u.setRole(role);
+        u.setTrainerId(trainerId);
+        u.setJoinedOn(LocalDate.now(clock));
+        return users.save(u);
+    }
+
+    private void membership(String name, int months, int price) {
+        var m = new Membership();
+        m.setName(name);
+        m.setMonths(months);
+        m.setPrice(price);
+        memberships.save(m);
+    }
+
+    private void plan(PlanType type, Long memberId, Long authorId, String title, List<PlanItem> items) {
+        var p = new Plan();
+        p.setType(type);
+        p.setMemberId(memberId);
+        p.setAuthorId(authorId);
+        p.setTitle(title);
+        p.setUpdatedOn(LocalDate.now(clock));
+        p.getItems().addAll(items);
+        plans.save(p);
+    }
+
+    private static PlanItem item(String day, String slot, String name) {
+        var i = new PlanItem();
+        i.setDay(day);
+        i.setSlot(slot);
+        i.setName(name);
+        return i;
+    }
+
+    private static PlanItem exercise(String day, String muscle, String name, int sets, String reps) {
+        var i = item(day, muscle, name);
+        i.setSets(sets);
+        i.setReps(reps);
+        i.setRestSec(90);
+        return i;
+    }
+
+    private static PlanItem food(String day, String meal, String name, String quantity, int kcal, int protein) {
+        var i = item(day, meal, name);
+        i.setQuantity(quantity);
+        i.setKcal(kcal);
+        i.setProtein(protein);
+        return i;
+    }
+}

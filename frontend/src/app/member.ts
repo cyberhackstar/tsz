@@ -1,0 +1,161 @@
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { Api, Membership, Payment, Toast, Trainer, User, daysLeft, money, today } from './core';
+import { Plans } from './plans';
+import { Barbell } from './widgets';
+
+interface Visit { date: string; time: string }
+interface Measure { date: string; weightKg?: number; chestCm?: number; waistCm?: number; armCm?: number; note?: string }
+interface Lift { exercise: string; sets: number; reps: number; weightKg: number; date: string }
+
+/** One member, seen by the owner, their trainer, or the member themselves. */
+@Component({
+  imports: [FormsModule, RouterLink, Plans, Barbell],
+  template: `
+  @if (member(); as m) {
+    <div class="head"><div>
+      @if (!own()) { <a routerLink="/app/members" class="mute">Back to members</a> }
+      <h1>{{ m.name }}</h1>
+      <p [class]="left() < 0 ? 'bad' : 'gold'">{{ left() < 0 ? 'Membership not active' : 'Active until ' + m.validUntil + ', ' + left() + ' days left' }}</p>
+    </div>
+    <button class="btn" (click)="checkIn()" [disabled]="checkedIn() || left() < 0">{{ checkedIn() ? 'Checked in today' : own() ? 'Check in' : 'Mark present' }}</button></div>
+
+    @if (!own()) { <div class="tabs">@for (t of tabs(); track t) { <button [class.on]="current() === t" (click)="current.set(t)">{{ t }}</button> }</div> }
+
+    @switch (current()) {
+      @case ('overview') {
+        <div class="panel"><tsz-barbell [plates]="week()" [label]="week() + ' of 7 days'" /></div>
+        <div class="cols">
+          <div class="panel"><h2>Details</h2>
+            @if (role() === 'ADMIN') {
+              <form #f="ngForm" (ngSubmit)="saveDetails()"><div class="fields">
+                <label>Name<input name="name" [(ngModel)]="form.name" required></label>
+                <label>Mobile<input name="phone" [(ngModel)]="form.phone" required pattern="[6-9][0-9]{9}"></label>
+                <label>Trainer<select name="trainer" [(ngModel)]="form.trainerId"><option [ngValue]="null">None</option>
+                  @for (t of trainers(); track t.id) { <option [ngValue]="t.id">{{ t.name }}</option> }</select></label>
+                <label>Goal<input name="goal" [(ngModel)]="form.goal"></label>
+                <label>Height (cm)<input name="height" type="number" [(ngModel)]="form.heightCm"></label>
+                <label>Account<select name="active" [(ngModel)]="form.active"><option [ngValue]="true">Active</option><option [ngValue]="false">Blocked</option></select></label>
+              </div><div class="row" style="margin-top:16px"><button class="btn" [disabled]="f.invalid">Save details</button>
+                <button type="button" class="btn ghost" (click)="reset()">Reset password</button></div></form>
+              @if (temp()) { <p class="gold">Temporary password: <b>{{ temp() }}</b>. Share it now; it is shown only once.</p> }
+            } @else {
+              <ul class="list"><li>Mobile: {{ m.phone }}</li><li>Goal: {{ m.goal || 'Not set' }}</li><li>Height: {{ m.heightCm ? m.heightCm + ' cm' : 'Not set' }}</li><li>Trainer: {{ trainerName() }}</li></ul>
+            }
+          </div>
+          <div class="panel"><h2>Recent visits</h2><ul class="list">@for (v of visits().slice(0, 8); track v.date) { <li class="between"><span>{{ v.date }}</span><span class="mute">{{ v.time.slice(0, 5) }}</span></li> } @empty { <li class="mute">No visits yet.</li> }</ul></div>
+        </div>
+      }
+      @case ('workout') {
+        <tsz-plans type="WORKOUT" [memberId]="m.id" [editable]="!own()" />
+        <div class="cols">
+          <form class="panel" #f="ngForm" (ngSubmit)="addLift(f)"><h2>Log a lift</h2><div class="fields">
+            <label>Exercise<input name="exercise" ngModel required></label><label>Sets<input name="sets" type="number" ngModel required min="1" max="30"></label>
+            <label>Reps<input name="reps" type="number" ngModel required min="1" max="200"></label><label>Weight (kg)<input name="weightKg" type="number" ngModel required min="0" max="600"></label>
+            <button class="btn" [disabled]="f.invalid">Save lift</button></div></form>
+          <div class="panel"><h2>Personal bests</h2><ul class="list">@for (b of bests(); track b[0]) { <li class="between"><span>{{ b[0] }}</span><b class="gold">{{ b[1] }} kg</b></li> } @empty { <li class="mute">Log a lift to start tracking.</li> }</ul></div>
+        </div>
+      }
+      @case ('diet') { <tsz-plans type="DIET" [memberId]="m.id" [editable]="!own()" /> }
+      @case ('progress') {
+        @if (weights().length > 1) {
+          <div class="panel"><div class="between"><h2>Weight</h2><span class="num gold" style="font-size:40px">{{ weights().at(-1)?.weightKg }} kg</span></div>
+            <svg viewBox="0 0 600 160" preserveAspectRatio="none" style="width:100%;height:180px" role="img" aria-label="Weight over time"><polyline [attr.points]="line()" fill="none" stroke="#ffc414" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+            <div class="between mute"><span>{{ weights()[0].date }}</span><span>{{ weights().at(-1)?.date }}</span></div></div>
+        }
+        <form class="panel" #f="ngForm" (ngSubmit)="addMeasure(f)"><h2>Add measurements</h2><div class="fields">
+          <label>Weight (kg)<input name="weightKg" type="number" ngModel min="20" max="300"></label><label>Chest (cm)<input name="chestCm" type="number" ngModel min="30" max="250"></label>
+          <label>Waist (cm)<input name="waistCm" type="number" ngModel min="30" max="250"></label><label>Arm (cm)<input name="armCm" type="number" ngModel min="10" max="100"></label>
+          <label>Note<input name="note" ngModel maxlength="250"></label><button class="btn" [disabled]="f.invalid || !f.dirty">Save</button></div></form>
+        <div class="panel scroll"><table><thead><tr><th>Date</th><th>Weight</th><th>Chest</th><th>Waist</th><th>Arm</th><th>Note</th></tr></thead>
+          <tbody>@for (p of measures().slice().reverse(); track $index) { <tr><td>{{ p.date }}</td><td>{{ p.weightKg }}</td><td>{{ p.chestCm }}</td><td>{{ p.waistCm }}</td><td>{{ p.armCm }}</td><td>{{ p.note }}</td></tr> }</tbody></table></div>
+      }
+      @case ('payments') {
+        @if (role() === 'ADMIN') {
+          <form class="panel" (ngSubmit)="pay()"><h2>Record a payment</h2><div class="fields">
+            <label>Membership<select name="membership" [(ngModel)]="membershipId">@for (p of memberships(); track p.id) { <option [ngValue]="p.id">{{ p.name }}, {{ money(p.price) }}</option> }</select></label>
+            <label>Paid by<select name="mode" [(ngModel)]="mode"><option>UPI</option><option>Cash</option><option>Card</option></select></label>
+            <button class="btn" [disabled]="!membershipId || busy()">Record payment</button></div></form>
+        }
+        <div class="panel scroll"><table><thead><tr><th>Date</th><th>Membership</th><th>Paid by</th><th>Amount</th><th>Valid until</th></tr></thead>
+          <tbody>@for (p of payments(); track p.id) { <tr><td>{{ p.paidOn }}</td><td>{{ p.membershipName }}</td><td>{{ p.mode }}</td><td>{{ money(p.amount) }}</td><td>{{ p.validUntil }}</td></tr> }
+          @empty { <tr><td colspan="5" class="mute">No payments yet.</td></tr> }</tbody></table></div>
+      }
+    }
+  }`,
+})
+export class Member {
+  id = input<string>();
+  tab = input<string>();
+  private api = inject(Api);
+  private toast = inject(Toast);
+  money = money;
+  member = signal<User | null>(null);
+  visits = signal<Visit[]>([]);
+  measures = signal<Measure[]>([]);
+  lifts = signal<Lift[]>([]);
+  payments = signal<Payment[]>([]);
+  trainers = signal<Trainer[]>([]);
+  memberships = signal<Membership[]>([]);
+  current = signal('overview');
+  temp = signal('');
+  busy = signal(false);
+  membershipId: number | null = null;
+  mode = 'UPI';
+  form = {} as User;
+
+  role = computed(() => this.api.user()!.role);
+  own = computed(() => this.role() === 'MEMBER');
+  memberId = computed(() => this.own() ? this.api.user()!.id : Number(this.id()));
+  tabs = computed(() => ['overview', 'workout', 'diet', 'progress', ...(this.role() === 'TRAINER' ? [] : ['payments'])]);
+  left = computed(() => daysLeft(this.member()?.validUntil ?? null));
+  checkedIn = computed(() => this.visits().some(v => v.date === today()));
+  week = computed(() => this.visits().filter(v => (Date.parse(today()) - Date.parse(v.date)) / 864e5 < 7).length);
+  trainerName = computed(() => this.trainers().find(t => t.id === this.member()?.trainerId)?.name ?? 'Not assigned');
+  weights = computed(() => this.measures().filter(p => p.weightKg));
+  line = computed(() => {
+    const w = this.weights().map(p => p.weightKg!), min = Math.min(...w), span = Math.max(...w) - min || 1;
+    return w.map((v, i) => `${i * 600 / (w.length - 1)},${145 - (v - min) * 130 / span}`).join(' ');
+  });
+  bests = computed(() => Object.entries(this.lifts().reduce<Record<string, number>>((a, l) => {
+    a[l.exercise] = Math.max(a[l.exercise] ?? 0, l.weightKg); return a;
+  }, {})));
+
+  constructor() {
+    effect(() => { const id = this.memberId(); untracked(() => this.load(id)); });
+    effect(() => this.current.set(this.tab() ?? 'overview'));
+  }
+
+  async load(id: number) {
+    const base = `/members/${id}`;
+    const [m, visits, measures, lifts, trainers] = await Promise.all([
+      this.api.get<User>(base), this.api.get<Visit[]>(base + '/attendance'), this.api.get<Measure[]>(base + '/progress'),
+      this.api.get<Lift[]>(base + '/lifts'), this.api.get<Trainer[]>('/trainers')]);
+    this.form = { ...m };
+    this.member.set(m); this.visits.set(visits); this.measures.set(measures); this.lifts.set(lifts); this.trainers.set(trainers);
+    if (this.role() !== 'TRAINER') {
+      this.payments.set(await this.api.get<Payment[]>(base + '/payments'));
+      const list = (await this.api.get<Membership[]>('/memberships')).filter(p => p.active);
+      this.memberships.set(list);
+      this.membershipId = list[0]?.id ?? null;
+    }
+  }
+
+  private async done(message: string) { this.toast.show(message); await this.load(this.memberId()); }
+  async checkIn() { await this.api.post(`/members/${this.memberId()}/attendance`); await this.done('Checked in.'); }
+  async saveDetails() { await this.api.put(`/users/${this.memberId()}`, this.form); await this.done('Details saved.'); }
+  async reset() {
+    if (!confirm('Reset this password? The member is signed out.')) return;
+    this.temp.set((await this.api.post<{ temporaryPassword: string }>(`/users/${this.memberId()}/reset-password`)).temporaryPassword);
+  }
+  async addLift(f: { value: unknown; reset(): void }) { await this.api.post(`/members/${this.memberId()}/lifts`, f.value); f.reset(); await this.done('Lift saved.'); }
+  async addMeasure(f: { value: unknown; reset(): void }) { await this.api.post(`/members/${this.memberId()}/progress`, f.value); f.reset(); await this.done('Measurements saved.'); }
+  async pay() {
+    this.busy.set(true);
+    try {
+      await this.api.post(`/members/${this.memberId()}/payments`, { membershipId: this.membershipId, mode: this.mode });
+      await this.done('Payment recorded.');
+    } finally { this.busy.set(false); }
+  }
+}
