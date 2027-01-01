@@ -11,7 +11,7 @@ A single-club application for Tonk Road, Jaipur. The public site, front desk and
 5. As a member, open **Gym pass**. The QR code expires after 90 seconds. The owner or assigned trainer can scan it once, using the camera or a QR image. A member can be checked in once per Jaipur day. Direct check-in is optional.
 6. Reserve the next occurrence of a class. A full session offers a waitlist and an exact position. Cancellation promotes the next eligible member. Recheck the timetable for changes. Members can also use rest timers, track personal bests, see their progress and share coach updates.
 
-The public site uses original illustrative campaign imagery. Replace it with approved club photos before making claims about the actual premises. The flyer supplies the two phone numbers, address, program names and starting ₹1,200 monthly plan. The WhatsApp link uses the first phone number. Confirm that number, current rates and terms before launch. No Instagram username was inferred from the printed QR code.
+The public site uses original illustrative campaign imagery. Replace it with approved club photos before making claims about the actual premises. The flyer supplies the two phone numbers, address, program names and starting ₹1,200 monthly plan. The WhatsApp link uses the destination encoded in the printed WhatsApp QR code. Confirm that the code still works, along with current rates and terms, before launch. The Instagram code could not be read reliably, so an Instagram link is omitted.
 
 ## Local demo
 

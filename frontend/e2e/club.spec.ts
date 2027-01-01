@@ -14,6 +14,11 @@ async function signIn(page: Page, phone: string) {
 test('Home fits common screens and submits a visit through to enrolment', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Membership from')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute(
+    'href',
+    'https://wa.me/qr/A3W4CF36PFYUI1?s=p',
+  );
+  await expect(page.locator('#visit a[href^="tel:"]')).toHaveCount(2);
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
