@@ -30,8 +30,8 @@ public class PeopleController {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
-    public record Person(@NotBlank String name, @Pattern(regexp = "[6-9][0-9]{9}", message = "Enter a 10-digit mobile number") String phone,
-            Long trainerId, String goal, @Min(50) @Max(250) Integer heightCm, Boolean active) {}
+    public record Person(@NotBlank @Size(max=80) String name, @NotBlank @Pattern(regexp = "[6-9][0-9]{9}", message = "Enter a 10-digit mobile number") String phone,
+            Long trainerId, @Size(max=100) String goal, @Min(50) @Max(250) Integer heightCm, Boolean active) {}
     public record Created(UserView user, String temporaryPassword) {}
 
     @GetMapping("/members")
@@ -80,11 +80,15 @@ public class PeopleController {
 
     @PutMapping("/users/{id}")
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public UserView update(@PathVariable Long id, @Valid @RequestBody Person body) {
         var user = editable(id);
         users.findByPhone(body.phone()).filter(other -> !other.getId().equals(id)).ifPresent(other -> {
             throw bad("That mobile number is already in use");
         });
+        if (!user.getPhone().equals(body.phone()) || Boolean.FALSE.equals(body.active())) {
+            user.setTokenVersion(user.getTokenVersion() + 1);
+        }
         apply(user, body);
         if (body.active() != null) {
             user.setActive(body.active());
@@ -94,6 +98,7 @@ public class PeopleController {
 
     @PostMapping("/users/{id}/reset-password")
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public Created reset(@PathVariable Long id) {
         var user = editable(id);
         var temp = temporary(user);
@@ -102,7 +107,7 @@ public class PeopleController {
     }
 
     private User editable(Long id) {
-        return users.findById(id).filter(u -> u.getRole() != Role.ADMIN).orElseThrow(() -> notFound());
+        return users.lockById(id).filter(u -> u.getRole() != Role.ADMIN).orElseThrow(() -> notFound());
     }
 
     private Created create(Person body, Role role) {
@@ -119,7 +124,7 @@ public class PeopleController {
 
     private void apply(User user, Person body) {
         if (body.trainerId() != null) {
-            users.findById(body.trainerId()).filter(t -> t.getRole() == Role.TRAINER)
+            users.findById(body.trainerId()).filter(t -> t.getRole() == Role.TRAINER && (t.isActive() || t.getId().equals(user.getTrainerId())))
                 .orElseThrow(() -> bad("Unknown trainer"));
         }
         user.setName(body.name().trim());

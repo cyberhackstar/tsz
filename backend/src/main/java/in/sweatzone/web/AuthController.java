@@ -34,12 +34,15 @@ public class AuthController {
     private final Map<String, Attempts> failures = new ConcurrentHashMap<>();
 
     private record Attempts(int count, Instant since) {}
-    public record Login(@NotBlank String phone, @NotBlank @Size(max = 72) String password) {}
+    public record Login(@NotBlank @Pattern(regexp="[6-9][0-9]{9}") String phone, @NotBlank @Size(max = 72) String password) {}
     public record NewPassword(@NotBlank String current, @NotBlank @Size(min = 8, max = 72) String password) {}
     public record Session(String token, UserView user) {}
 
     @PostMapping("/auth/login")
     public Session login(@Valid @RequestBody Login body, HttpServletRequest request) {
+        if (failures.size() >= 10000) {
+            failures.entrySet().removeIf(e -> e.getValue().since().isBefore(Instant.now().minusSeconds(900)));
+        }
         var key = body.phone() + "|" + request.getRemoteAddr();
         var seen = failures.get(key);
         if (seen != null && seen.count() >= 5 && seen.since().isAfter(Instant.now().minusSeconds(900))) {
@@ -49,7 +52,7 @@ public class AuthController {
             .filter(u -> u.isActive() && passwords.matches(body.password(), u.getPasswordHash()))
             .orElse(null);
         if (user == null) {
-            failures.merge(key, new Attempts(1, Instant.now()), (old, fresh) ->
+            if (failures.size() < 10000 || failures.containsKey(key)) failures.merge(key, new Attempts(1, Instant.now()), (old, fresh) ->
                 old.since().isBefore(Instant.now().minusSeconds(900)) ? fresh : new Attempts(old.count() + 1, old.since()));
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong mobile number or password");
         }
@@ -63,6 +66,7 @@ public class AuthController {
         if (!passwords.matches(body.current(), user.getPasswordHash())) {
             throw bad("Current password is wrong");
         }
+        if (body.password().equals(body.current())) throw bad("Choose a different password");
         user.setPasswordHash(passwords.encode(body.password()));
         user.setMustChangePassword(false);
         user.setTokenVersion(user.getTokenVersion() + 1);

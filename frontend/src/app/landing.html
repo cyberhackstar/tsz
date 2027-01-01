@@ -1,0 +1,298 @@
+<header class="site-nav">
+  <div class="wrap">
+    <a href="#home" (click)="go('home', $event)" aria-label="The Sweat Zone home"><tsz-brand /></a>
+    <nav [class.open]="menu()" aria-label="Main navigation" id="main-navigation">
+      @for (s of sections; track s[0]) {
+        <a [href]="'#' + s[0]" (click)="go(s[0], $event)" [class.active]="active() === s[0]">{{
+          s[1]
+        }}</a>
+      }
+    </nav>
+    <div class="row">
+      <a class="sign-in" [routerLink]="api.user() ? '/app/home' : '/login'"
+        ><svg lucideUserRound size="17" />{{ api.user() ? 'Dashboard' : 'Sign in' }}</a
+      >
+      <a href="#visit" class="btn" (click)="go('visit', $event)"
+        >Join now <svg lucideArrowUpRight size="18"
+      /></a>
+      <button
+        class="hamburger"
+        type="button"
+        [attr.aria-label]="menu() ? 'Close menu' : 'Open menu'"
+        aria-controls="main-navigation"
+        [attr.aria-expanded]="menu()"
+        (click)="menu.set(!menu())"
+      >
+        @if (menu()) {
+          <svg lucideX />
+        } @else {
+          <svg lucideMenu />
+        }
+      </button>
+    </div>
+  </div>
+</header>
+<main class="landing" (click)="close()">
+  <section class="hero" id="home">
+    <img
+      class="campaign"
+      src="images/ropes.webp"
+      alt=""
+      width="1672"
+      height="940"
+      fetchpriority="high"
+    />
+    <div class="wrap">
+      <div class="hero-copy">
+        <div class="eyebrow"><i></i>Tonk Road &nbsp; / &nbsp; Jaipur</div>
+        <h1>Be a<br /><em>better</em> you<span>.</span></h1>
+        <p>
+          Strength training, yoga and group fitness for the whole family at The Sweat Zone by
+          Abhishek.
+        </p>
+        <div class="row">
+          <a class="btn" href="#visit" (click)="go('visit', $event)"
+            >Book a visit <svg lucideArrowUpRight size="21"
+          /></a>
+          <a class="btn ghost" href="#schedule" (click)="go('schedule', $event)"
+            ><svg lucideCalendarDays size="18" /> Class schedule</a
+          >
+        </div>
+      </div>
+      <div class="hero-foot between">
+        <a href="#programs" (click)="go('programs', $event)" class="explore"
+          ><svg lucideArrowDown size="17" /> Explore the zone</a
+        >
+        @if (monthly(); as plan) {
+          <a href="#membership" class="offer" (click)="go('membership', $event)">
+            <span>Membership from</span
+            ><strong>{{ money(plan.price) }} <small>/ month*</small></strong>
+          </a>
+        }
+      </div>
+    </div>
+  </section>
+  <div class="ribbon">
+    @for (feature of features; track feature[1]) {
+      <div><svg [lucideIcon]="feature[0]" size="24" strokeWidth="1.85" />{{ feature[1] }}</div>
+    }
+  </div>
+  <section class="wrap block" id="programs">
+    <div class="eyebrow"><i></i>Training programs</div>
+    <div class="between">
+      <h2>Find your <em>zone.</em></h2>
+      <p>Pick a program to see what’s involved.</p>
+    </div>
+    <div class="programs">
+      @for (p of programs; track p.name; let i = $index) {
+        <button
+          type="button"
+          [attr.aria-expanded]="selected() === i"
+          (click)="selected.set(selected() === i ? null : i)"
+        >
+          <div [class]="'program-photo ' + p.image"></div>
+          <span class="number">0{{ i + 1 }}</span>
+          <span class="program-name"
+            >{{ p.name }}<small>{{ p.tags }}</small></span
+          >
+          <svg lucideArrowUpRight />
+        </button>
+      }
+    </div>
+    @if (selected() !== null) {
+      @let p = programs[selected()!];
+      <div class="between about-program">
+        <p>{{ p.detail }}</p>
+        <button class="btn" (click)="go('visit', $event, p.name)">
+          Ask about {{ p.name }} <svg lucideArrowRight size="18" />
+        </button>
+      </div>
+    }
+  </section>
+  <section id="schedule" class="schedule">
+    <div class="wrap block">
+      <div class="eyebrow"><i></i>Group sessions</div>
+      <div class="between">
+        <h2>Class schedule<span>.</span></h2>
+        <p>Upcoming sessions · Jaipur time</p>
+      </div>
+      @if (offline()) {
+        <p>
+          Schedule unavailable. <button class="link" (click)="load()">Try again</button> or call
+          <a href="tel:+918947889695">89478 89695</a>.
+        </p>
+      } @else if (club()) {
+        @if (days().length) {
+          <div class="row dates">
+            @for (date of days(); track date) {
+              <button
+                class="btn small"
+                [class.ghost]="day() !== date"
+                (click)="day.set(date)"
+                [attr.aria-pressed]="day() === date"
+              >
+                {{ shortDate(date) }}
+              </button>
+            }
+          </div>
+          @for (s of sessions(); track $index) {
+            <div class="session">
+              <time>{{ clockTime(s.startTime) }}</time>
+              <h3>{{ s.name }}</h3>
+              <span>{{ s.remaining ? s.remaining + ' spots left' : 'Waitlist open' }}</span>
+              <a
+                [routerLink]="api.user() ? '/app/classes' : '/login'"
+                [queryParams]="{ next: 'classes' }"
+                >{{ api.user() ? 'Open classes' : 'Sign in to book' }}
+                <svg lucideArrowUpRight size="16"
+              /></a>
+            </div>
+          }
+        } @else {
+          <p>
+            New sessions will appear here.
+            <a class="gold" href="tel:+918947889695">Call the desk for timings</a>.
+          </p>
+        }
+      } @else {
+        <p>Loading sessions…</p>
+      }
+    </div>
+  </section>
+  <section id="membership" class="wrap block membership">
+    <div>
+      <div class="eyebrow"><i></i>Membership</div>
+      <h2>Train on <em>your terms.</em></h2>
+      <p>
+        Sign in to see your coach’s plan, book a class, show your gym pass and track your progress
+        between sessions.
+      </p>
+    </div>
+    <div>
+      @for (plan of club()?.plans; track plan.id) {
+        <button class="plan-price" (click)="go('visit', $event, 'Membership · ' + plan.name)">
+          <span
+            >{{ plan.name
+            }}<small>{{ plan.months }} {{ plan.months === 1 ? 'month' : 'months' }}</small></span
+          >
+          <b>{{ money(plan.price) }}</b><svg lucideArrowUpRight />
+        </button>
+      } @empty {
+        <a href="tel:+918947889695">Call for current membership rates</a>
+      }
+      <p class="fine">* Terms apply. Confirm your plan and access with the front desk.</p>
+    </div>
+  </section>
+  <section id="visit" class="schedule">
+    <div class="wrap block membership">
+      <div>
+        <div class="eyebrow"><i></i>Visit the club</div>
+        <h2>See it <em>in person.</em></h2>
+        <address>
+          3, 4, Shanti Vihar, Kalyan Nagar, Tonk Road,<br />near Hanuman Mandir, Jaipur
+        </address>
+        <a
+          class="directions"
+          href="https://www.google.com/maps/search/?api=1&query=The+Sweat+Zone+3+4+Shanti+Vihar+Kalyan+Nagar+Tonk+Road+Jaipur"
+          target="_blank"
+          rel="noopener"
+          ><svg lucideMapPin size="18" />Get directions <svg lucideArrowUpRight size="16"
+        /></a>
+        <div class="row contact">
+          <svg lucidePhone size="17" /><a href="tel:+918947889695">89478 89695</a> /
+          <a href="tel:+919928325144">99283 25144</a>
+        </div>
+        <a href="https://wa.me/918947889695" class="directions" target="_blank" rel="noopener"
+          ><svg lucideMessageCircle size="18" /> Chat on WhatsApp</a
+        >
+      </div>
+      @if (sent()) {
+        <div class="panel" role="status">
+          <svg lucideCheck class="gold" />
+          <h3>Visit requested</h3>
+          <p>
+            Thanks, {{ lead.name }}. The team will call to confirm a time. Your visit isn’t booked
+            yet.
+          </p>
+        </div>
+      } @else {
+        <form #f="ngForm" (ngSubmit)="f.valid && send()">
+          <h3>Request a visit</h3>
+          <div class="fields">
+            <label
+              >Your name<input
+                name="name"
+                [(ngModel)]="lead.name"
+                autocomplete="name"
+                required
+                maxlength="80"
+                placeholder="Full name"
+            /></label>
+            <label
+              >Mobile number<input
+                name="phone"
+                [(ngModel)]="lead.phone"
+                autocomplete="tel-national"
+                required
+                pattern="[6-9][0-9]{9}"
+                maxlength="10"
+                inputmode="numeric"
+                placeholder="10-digit number"
+                #phone="ngModel"
+              />
+              @if (phone.touched && phone.invalid) {
+                <small class="bad">Enter a valid 10-digit mobile number.</small>
+              }
+            </label>
+          </div>
+          <label
+            >Interested in<select name="goal" [(ngModel)]="lead.goal">
+              @for (g of goals; track g) {
+                <option>{{ g }}</option>
+              }
+              @for (plan of club()?.plans; track plan.id) {
+                <option>Membership · {{ plan.name }}</option>
+              }
+            </select></label
+          >
+          <div class="fields">
+            <label
+              >Preferred date (optional)<input
+                type="date"
+                name="date"
+                [(ngModel)]="lead.visitDate"
+                [min]="today"
+            /></label>
+            <label
+              >Time of day<select name="time" [(ngModel)]="lead.preference">
+                <option>Any time</option>
+                <option>Morning</option>
+                <option>Afternoon</option>
+                <option>Evening</option>
+              </select></label
+            >
+          </div>
+          <p class="fine">We’ll use your number to discuss your visit and confirm availability.</p>
+          @if (failed()) {
+            <p class="bad" role="alert">
+              We couldn’t send your request. Check your details or call the desk.
+            </p>
+          }
+          <button
+            class="btn"
+            [disabled]="
+              busy() || f.invalid || !lead.name.trim() || (lead.visitDate && lead.visitDate < today)
+            "
+          >
+            {{ busy() ? 'Sending…' : 'Request a visit' }} <svg lucideArrowUpRight size="20" />
+          </button>
+        </form>
+      }
+    </div>
+  </section>
+  <footer class="wrap between">
+    <tsz-brand />
+    <p>Train. Transform. Thrive.</p>
+    <a href="#home" (click)="go('home', $event)">Back to top <svg lucideChevronDown size="16" /></a>
+  </footer>
+</main>

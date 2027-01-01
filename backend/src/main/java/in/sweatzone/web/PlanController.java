@@ -25,7 +25,7 @@ public class PlanController {
     private final Clock clock;
 
     public record PlanForm(@NotNull PlanType type, Long memberId, @NotBlank String title,
-            @Size(max = 1000) String notes, @NotNull @Size(max = 200) List<@Valid PlanItem> items) {}
+            @Size(max = 1000) String notes, @NotNull @Size(min = 1, max = 200) List<@NotNull @Valid PlanItem> items) {}
 
     @GetMapping("/members/{id}/plans")
     public List<Plan> forMember(@PathVariable Long id) {

@@ -20,6 +20,8 @@ public class Bootstrap implements ApplicationRunner {
     private final UserRepo users;
     private final MembershipRepo memberships;
     private final PaymentRepo payments;
+    private final ExpenseRepo expenses;
+    private final LeadRepo leads;
     private final AttendanceRepo attendance;
     private final ProgressRepo progress;
     private final PlanRepo plans;
@@ -100,20 +102,38 @@ public class Bootstrap implements ApplicationRunner {
                     food("Daily", "Dinner", "Rice, rajma and salad", "1 plate", 600, 22)));
             }
         }
+        for (int i=0; i<6; i++) {
+            var expense = new Expense();
+            expense.setSpentOn(today.minusMonths(i));
+            expense.setTitle("Equipment maintenance");
+            expense.setAmount(450 + (i%3)*180);
+            expenses.save(expense);
+        }
+        var enquiry = new Lead();
+        enquiry.setName("Demo enquiry");
+        enquiry.setPhone("9000000090");
+        enquiry.setStatus("NEW");
+        enquiry.setGoal("Strength");
+        enquiry.setPreference("Evening");
+        enquiry.setCreatedOn(today);
+        enquiry.setVisitDate(today.plusDays(1));
+        enquiry.setFollowUp(today);
+        leads.save(enquiry);
         var day = today.plusDays(1).getDayOfWeek();
         for (var spec : List.of("Yoga|06:00|20", "Zumba and aerobics|17:30|25", "HIIT|19:00|18")) {
             var part = spec.split("\\|");
             var c = new GymClass();
             c.setName(part[0]);
             c.setDayOfWeek(day);
+            day=day.plus(1);
             c.setStartTime(LocalTime.parse(part[1]));
             c.setCapacity(Integer.parseInt(part[2]));
             c.setTrainerId(coach.getId());
             classes.save(c);
         }
         var a = new Announcement();
-        a.setTitle("Sample announcement");
-        a.setBody("Notices you post appear here for trainers and members.");
+        a.setTitle("Your first visit");
+        a.setBody("Open Gym pass at the front desk and ask your coach to help you log your first workout.");
         a.setCreatedOn(today);
         announcements.save(a);
     }

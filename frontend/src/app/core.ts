@@ -5,19 +5,94 @@ import { catchError, firstValueFrom, throwError } from 'rxjs';
 
 export type Role = 'ADMIN' | 'TRAINER' | 'MEMBER';
 export interface User {
-  id: number; name: string; phone: string; role: Role; active: boolean; mustChangePassword: boolean;
-  trainerId: number | null; validUntil: string | null; joinedOn: string; goal: string | null; heightCm: number | null;
+  id: number;
+  name: string;
+  phone: string;
+  role: Role;
+  active: boolean;
+  mustChangePassword: boolean;
+  trainerId: number | null;
+  validUntil: string | null;
+  joinedOn: string;
+  goal: string | null;
+  heightCm: number | null;
 }
-export interface Membership { id: number; name: string; months: number; price: number; active: boolean }
-export interface Payment { id: number; memberId: number; amount: number; mode: string; membershipName: string; paidOn: string; validUntil: string }
-export interface PlanItem { day: string; slot?: string; name: string; sets?: number; reps?: string; restSec?: number; quantity?: string; kcal?: number; protein?: number; note?: string }
+export interface Membership {
+  id: number;
+  name: string;
+  months: number;
+  price: number;
+  active: boolean;
+}
+export interface Payment {
+  id: number;
+  memberId: number;
+  amount: number;
+  mode: string;
+  membershipName: string;
+  paidOn: string;
+  validUntil: string;
+}
+export interface PlanItem {
+  day: string;
+  slot?: string;
+  name: string;
+  sets?: number;
+  reps?: string;
+  restSec?: number;
+  quantity?: string;
+  kcal?: number;
+  protein?: number;
+  note?: string;
+}
 export type PlanType = 'WORKOUT' | 'DIET';
-export interface Plan { id?: number; type: PlanType; memberId: number | null; title: string; notes?: string; updatedOn?: string; items: PlanItem[] }
-export interface Trainer { id: number; name: string; active: boolean; phone?: string; members?: number }
-export interface GymClass { id: number; name: string; dayOfWeek: string; startTime: string; capacity: number; trainerId: number | null; date: string; booked: number; mine: boolean; roster: string[] }
+export interface Plan {
+  id?: number;
+  type: PlanType;
+  memberId: number | null;
+  title: string;
+  notes?: string;
+  updatedOn?: string;
+  items: PlanItem[];
+}
+export interface Trainer {
+  id: number;
+  name: string;
+  active: boolean;
+  phone?: string;
+  members?: number;
+}
+export interface GymClass {
+  id: number;
+  name: string;
+  dayOfWeek: string;
+  startTime: string;
+  capacity: number;
+  trainerId: number | null;
+  date: string;
+  booked: number;
+  mine: boolean;
+  roster: string[];
+  waitPosition: number;
+  waiting: number;
+  trainer: string | null;
+}
 
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-export const daysLeft = (until: string | null) => until ? Math.round((Date.parse(until) - Date.parse(today())) / 864e5) : -1;
+export const shortDate = (d: string) =>
+  new Date(d + 'T12:00').toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+export const clockTime = (t: string) =>
+  new Date('2000-01-01T' + t).toLocaleTimeString('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+export const daysLeft = (until: string | null) =>
+  until ? Math.round((Date.parse(until) - Date.parse(today())) / 864e5) : -1;
 export const money = (n: number) => '₹' + n.toLocaleString('en-IN');
 
 @Injectable({ providedIn: 'root' })
@@ -38,42 +113,69 @@ export class Api {
   readonly user = signal<User | null>(read('tsz.user'));
   token = read<string>('tsz.token');
 
-  get<T>(url: string) { return firstValueFrom(this.http.get<T>('/api' + url)); }
-  post<T>(url: string, body: unknown = {}) { return firstValueFrom(this.http.post<T>('/api' + url, body)); }
-  put<T>(url: string, body: unknown) { return firstValueFrom(this.http.put<T>('/api' + url, body)); }
-  delete(url: string) { return firstValueFrom(this.http.delete('/api' + url)); }
+  get<T>(url: string) {
+    return firstValueFrom(this.http.get<T>('/api' + url));
+  }
+  post<T>(url: string, body: unknown = {}) {
+    return firstValueFrom(this.http.post<T>('/api' + url, body));
+  }
+  put<T>(url: string, body: unknown) {
+    return firstValueFrom(this.http.put<T>('/api' + url, body));
+  }
+  delete(url: string) {
+    return firstValueFrom(this.http.delete('/api' + url));
+  }
 
-  start(session: { token: string; user: User }) {
+  start(session: { token: string; user: User }, next = 'home') {
     this.token = session.token;
     this.user.set(session.user);
     // Session storage: signing in is forgotten when the tab closes.
     sessionStorage.setItem('tsz.token', JSON.stringify(session.token));
     sessionStorage.setItem('tsz.user', JSON.stringify(session.user));
-    this.router.navigateByUrl(session.user.mustChangePassword ? '/password' : '/app/home');
+    this.router.navigateByUrl(
+      session.user.mustChangePassword
+        ? '/password'
+        : next === 'classes'
+          ? '/app/classes'
+          : '/app/home',
+    );
   }
 
   logout() {
     this.token = null;
     this.user.set(null);
-    sessionStorage.clear();
+    sessionStorage.removeItem('tsz.token');
+    sessionStorage.removeItem('tsz.user');
     this.router.navigateByUrl('/login');
   }
 }
 
 function read<T>(key: string): T | null {
-  try { return JSON.parse(sessionStorage.getItem(key) ?? 'null'); } catch { return null; }
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? 'null');
+  } catch {
+    return null;
+  }
 }
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const api = inject(Api);
   const toast = inject(Toast);
   const login = req.url.endsWith('/auth/login');
-  const withToken = api.token && !login ? req.clone({ setHeaders: { Authorization: `Bearer ${api.token}` } }) : req;
-  return next(withToken).pipe(catchError((e: HttpErrorResponse) => {
-    if (e.status === 401 && !login) api.logout();
-    toast.show(e.error?.message ?? 'Could not reach the server. Try again.');
-    return throwError(() => e);
-  }));
+  const session = api.token;
+  const isPublic = req.url.startsWith('/api/public/');
+  const withToken =
+    api.token && !login && !isPublic && req.url.startsWith('/api/')
+      ? req.clone({ setHeaders: { Authorization: `Bearer ${api.token}` } })
+      : req;
+  return next(withToken).pipe(
+    catchError((e: HttpErrorResponse) => {
+      if (isPublic) return throwError(() => e);
+      if (e.status === 401 && !login && session === api.token) api.logout();
+      toast.show(e.error?.message ?? 'Could not reach the server. Try again.');
+      return throwError(() => e);
+    }),
+  );
 };
 
 export const signedIn: CanActivateFn = (route) => {
@@ -81,7 +183,8 @@ export const signedIn: CanActivateFn = (route) => {
   const router = inject(Router);
   const user = api.user();
   if (!user) return router.parseUrl('/login');
-  if (user.mustChangePassword && route.routeConfig?.path !== 'password') return router.parseUrl('/password');
+  if (user.mustChangePassword && route.routeConfig?.path !== 'password')
+    return router.parseUrl('/password');
   const roles: Role[] | undefined = route.data['roles'];
   return !roles || roles.includes(user.role) ? true : router.parseUrl('/app/home');
 };

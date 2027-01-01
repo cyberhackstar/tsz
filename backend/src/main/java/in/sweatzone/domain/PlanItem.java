@@ -10,14 +10,14 @@ import lombok.*;
 @Getter
 @Setter
 public class PlanItem {
-    @NotBlank @Column(name = "plan_day") private String day;
+    @NotBlank @Pattern(regexp="Daily|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday") @Column(name = "plan_day") private String day;
     private String slot;
     @NotBlank private String name;
-    private Integer sets;
+    @Min(0) @Max(100) private Integer sets;
     private String reps;
-    private Integer restSec;
+    @Min(0) @Max(3600) private Integer restSec;
     private String quantity;
-    private Integer kcal;
-    private Integer protein;
+    @Min(0) @Max(10000) private Integer kcal;
+    @Min(0) @Max(1000) private Integer protein;
     private String note;
 }

@@ -7,5 +7,9 @@ import java.util.*;
 import org.springframework.data.jpa.repository.*;
 
 public interface LeadRepo extends JpaRepository<Lead, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Lead l where l.id = ?1")
+    Optional<Lead> lockById(Long id);
     List<Lead> findAllByOrderByIdDesc();
+    long countByStatus(String status);
 }

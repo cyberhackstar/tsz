@@ -14,6 +14,12 @@ services:
   backend:
     build: ./backend
     environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      BASELINE_EXISTING_TSZ: ${BASELINE_EXISTING_TSZ:-false}
+      SELF_CHECK_IN: ${SELF_CHECK_IN:-false}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
       DB_URL: jdbc:postgresql://db:5432/sweatzone
       DB_USER: sweatzone
       DB_PASSWORD: ${DB_PASSWORD}
@@ -25,7 +31,7 @@ services:
     restart: unless-stopped
   web:
     build: ./frontend
-    ports: ["8088:80"]
+    ports: ["127.0.0.1:8088:80"]
     depends_on: [backend]
     restart: unless-stopped
 volumes:

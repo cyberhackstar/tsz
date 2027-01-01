@@ -7,7 +7,9 @@ import java.util.*;
 import org.springframework.data.jpa.repository.*;
 
 public interface BookingRepo extends JpaRepository<Booking, Long> {
-    List<Booking> findByDate(LocalDate date);
+    List<Booking> findByDateBetweenOrderByIdAsc(LocalDate from, LocalDate to);
+    @Query("select count(b) from Booking b join User u on u.id=b.memberId where b.classId=?1 and b.date=?2 and u.active=true and u.validUntil>=?2")
+    long eligibleCount(Long classId, LocalDate date);
     List<Booking> findByClassIdAndDate(Long classId, LocalDate date);
     Optional<Booking> findByClassIdAndMemberIdAndDate(Long classId, Long memberId, LocalDate date);
     long countByClassIdAndDate(Long classId, LocalDate date);

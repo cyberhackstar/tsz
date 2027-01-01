@@ -1,0 +1,171 @@
+import { Component, computed, inject, signal, HostListener } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import {
+  LucideArrowUpRight,
+  LucideArrowDown,
+  LucideArrowRight,
+  LucideCalendarDays,
+  LucideChevronDown,
+  LucideUserRound,
+  LucideMenu,
+  LucideX,
+  LucideMapPin,
+  LucidePhone,
+  LucideMessageCircle,
+  LucideCheck,
+  LucideSnowflake,
+  LucideShowerHead,
+  LucideShieldCheck,
+  LucideDumbbell,
+  LucideDynamicIcon,
+} from '@lucide/angular';
+import { Api, Membership, money, today, shortDate, clockTime } from './core';
+import { Brand } from './brand';
+
+interface Club {
+  plans: Membership[];
+  sessions: { name: string; date: string; startTime: string; remaining: number }[];
+}
+const programs = [
+  {
+    name: 'Strength',
+    tags: 'Weight training · Core workout',
+    image: 'strength',
+    detail:
+      'Learn the lifts, work through a strength plan and record your sets, reps and personal bests.',
+  },
+  {
+    name: 'Group fitness',
+    tags: 'Zumba · Aerobics',
+    image: 'group',
+    detail:
+      'Move to the beat with a group. Check the timetable for Zumba and aerobics, then reserve a spot from your member account.',
+  },
+  {
+    name: 'Mind & body',
+    tags: 'Yoga · Flexibility',
+    image: 'yoga',
+    detail:
+      'Make space for slower movement. Explore yoga and flexibility work and ask the team which session suits you.',
+  },
+  {
+    name: 'Conditioning',
+    tags: 'HIIT · Open area',
+    image: 'conditioning',
+    detail:
+      'Alternate bursts of effort with recovery. Talk to a coach about HIIT sessions and training in our open area.',
+  },
+];
+@Component({
+  imports: [
+    Brand,
+    RouterLink,
+    FormsModule,
+    LucideArrowUpRight,
+    LucideArrowDown,
+    LucideArrowRight,
+    LucideCalendarDays,
+    LucideChevronDown,
+    LucideUserRound,
+    LucideMenu,
+    LucideX,
+    LucideMapPin,
+    LucidePhone,
+    LucideMessageCircle,
+    LucideCheck,
+    LucideDynamicIcon,
+  ],
+  templateUrl: './landing.html',
+})
+export class Landing {
+  api = inject(Api);
+  sections = [
+    ['home', 'Home'],
+    ['programs', 'Programs'],
+    ['schedule', 'Schedule'],
+    ['membership', 'Membership'],
+    ['visit', 'Visit us'],
+  ];
+  features = [
+    [LucideDumbbell, 'Expert trainers'],
+    [LucideSnowflake, 'Fully air-conditioned'],
+    [LucideShowerHead, 'Steam & showers'],
+    [LucideShieldCheck, 'Hygiene maintained'],
+  ] as const;
+  programs = programs;
+  active = signal('home');
+  menu = signal(false);
+  selected = signal<number | null>(null);
+  club = signal<Club | null>(null);
+  offline = signal(false);
+  busy = signal(false);
+  sent = signal(false);
+  failed = signal(false);
+  today = today();
+  money = money;
+  shortDate = shortDate;
+  clockTime = clockTime;
+  monthly = computed(() => this.club()?.plans.find((p) => p.months === 1));
+  days = computed(() => [...new Set(this.club()?.sessions.map((s) => s.date))]);
+  day = signal('');
+  sessions = computed(() => this.club()?.sessions.filter((s) => s.date === this.day()));
+  goals = [
+    'General fitness',
+    'Build muscle',
+    'Lose weight',
+    'Family membership',
+    ...programs.map((p) => p.name),
+  ];
+  lead = { name: '', phone: '', goal: this.goals[0], visitDate: '', preference: 'Any time' };
+  constructor() {
+    this.load();
+  }
+  async load() {
+    this.offline.set(false);
+    try {
+      this.club.set(await this.api.get<Club>('/public/club'));
+      this.day.set(this.days()[0] ?? '');
+    } catch {
+      this.offline.set(true);
+    }
+  }
+  @HostListener('window:scroll')
+  highlight() {
+    const current = this.sections.filter(
+      ([id]) =>
+        (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) <
+        window.innerHeight * 0.35,
+    );
+    this.active.set(current.at(-1)?.[0] ?? 'home');
+  }
+  @HostListener('document:keydown.escape')
+  close() {
+    this.menu.set(false);
+  }
+  go(id: string, event?: Event, goal?: string) {
+    event?.preventDefault();
+    this.close();
+    if (goal) {
+      this.lead.goal = goal;
+      this.sent.set(false);
+    }
+    document.getElementById(id)?.scrollIntoView();
+  }
+  async send() {
+    if (this.busy() || this.sent() || !this.lead.name.trim()) return;
+    this.failed.set(false);
+    this.busy.set(true);
+    try {
+      await this.api.post('/public/leads', {
+        ...this.lead,
+        visitDate: this.lead.visitDate || null,
+      });
+      this.sent.set(true);
+    } catch {
+      this.failed.set(true);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

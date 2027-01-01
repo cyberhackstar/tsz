@@ -18,4 +18,9 @@ public class Lead {
     private String goal;
     private String status;
     private LocalDate createdOn;
+    private LocalDate visitDate;
+    private String preference;
+    private LocalDate followUp;
+    @Column(length=500) private String notes;
+    private Long memberId;
 }

@@ -14,6 +14,9 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private Long memberId;
+    private Long membershipId;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(unique=true) private String requestKey;
     private int amount;
     private String mode;
     private String membershipName;

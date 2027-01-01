@@ -9,83 +9,112 @@ import in.sweatzone.security.Access;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.*;
+import java.time.temporal.TemporalAdjusters;
 import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.temporal.TemporalAdjusters;
-
 @RestController
-@RequestMapping("/api/classes")
+@RequestMapping("/api")
 @RequiredArgsConstructor
 public class ClassController {
     private final GymClassRepo classes;
     private final BookingRepo bookings;
     private final UserRepo users;
+    private final MembershipRepo plans;
     private final Access access;
     private final Clock clock;
 
-    public record ClassForm(@NotBlank String name, @NotNull DayOfWeek dayOfWeek, @NotNull LocalTime startTime,
-            @Min(1) @Max(200) int capacity, Long trainerId) {}
+    public record ClassForm(@NotBlank @Size(max=80) String name, @NotNull DayOfWeek dayOfWeek,
+            @NotNull LocalTime startTime, @Min(1) @Max(200) int capacity, Long trainerId) {}
     public record ClassView(Long id, String name, DayOfWeek dayOfWeek, LocalTime startTime, int capacity,
-            Long trainerId, LocalDate date, long booked, boolean mine, List<String> roster) {}
+            Long trainerId, LocalDate date, int booked, boolean mine, List<String> roster,
+            int waiting, int waitPosition, String trainer) {}
+    public record PublicSession(String name, LocalDate date, LocalTime startTime, int remaining) {}
+    public record Club(List<Membership> plans, List<PublicSession> sessions) {}
 
-    @GetMapping
+    @GetMapping("/public/club")
+    @Transactional(readOnly = true)
+    public Club club() {
+        var active = plans.findAll().stream().filter(Membership::isActive)
+            .sorted(Comparator.comparingInt(Membership::getMonths).thenComparingInt(Membership::getPrice)).toList();
+        return new Club(active, schedule(null).stream()
+            .map(s -> new PublicSession(s.name(), s.date(), s.startTime(), s.capacity() - s.booked())).toList());
+    }
+
+    @GetMapping("/classes")
+    @Transactional(readOnly = true)
     public List<ClassView> list() {
-        var me = access.me();
-        return classes.findAll().stream().map(c -> {
-            var date = next(c);
-            var booked = bookings.findByClassIdAndDate(c.getId(), date);
-            boolean seesRoster = me.getRole() == Role.ADMIN || me.getId().equals(c.getTrainerId());
-            var roster = seesRoster
-                ? booked.stream().map(b -> users.findById(b.getMemberId()).map(User::getName).orElse("")).toList()
-                : List.<String>of();
+        return schedule(access.me());
+    }
+
+    // Positions are derived from the ordered reservations. Removing a booking automatically
+    // promotes the first eligible person. No separate waitlist can drift out of sync.
+    private List<ClassView> schedule(User viewer) {
+        var now = LocalDateTime.now(clock);
+        var entries = bookings.findByDateBetweenOrderByIdAsc(now.toLocalDate(), now.toLocalDate().plusWeeks(1));
+        var filtered = entries.stream().collect(Collectors.groupingBy(Booking::getClassId));
+        var all = classes.findAll();
+        var ids = entries.stream().map(Booking::getMemberId).collect(Collectors.toSet());
+        all.forEach(c -> { if (c.getTrainerId() != null) ids.add(c.getTrainerId()); });
+        var people = users.findAllById(ids).stream().collect(Collectors.toMap(User::getId, Function.identity()));
+        return all.stream().map(c -> {
+            var date = next(c, now);
+            var line = filtered.getOrDefault(c.getId(), List.of()).stream()
+                .filter(b -> date.equals(b.getDate())).map(b -> people.get(b.getMemberId()))
+                .filter(u -> u != null && u.isActive() && u.getValidUntil() != null && !u.getValidUntil().isBefore(date)).toList();
+            int pos = viewer == null ? -1 : line.stream().map(User::getId).toList().indexOf(viewer.getId());
+            boolean staff = viewer != null && (viewer.getRole() == Role.ADMIN || viewer.getId().equals(c.getTrainerId()));
+            var roster = staff ? line.stream().limit(c.getCapacity()).map(User::getName).toList() : List.<String>of();
+            var trainer = people.get(c.getTrainerId());
             return new ClassView(c.getId(), c.getName(), c.getDayOfWeek(), c.getStartTime(), c.getCapacity(),
-                c.getTrainerId(), date, booked.size(),
-                booked.stream().anyMatch(b -> b.getMemberId().equals(me.getId())), roster);
+                c.getTrainerId(), date, Math.min(line.size(), c.getCapacity()), pos >= 0, roster,
+                Math.max(line.size() - c.getCapacity(), 0), Math.max(pos + 1 - c.getCapacity(), 0),
+                trainer == null || !trainer.isActive() ? null : trainer.getName());
         }).sorted(Comparator.comparing(ClassView::date).thenComparing(ClassView::startTime)).toList();
     }
 
-    @PostMapping
+    @PostMapping("/classes")
     @PreAuthorize("hasRole('ADMIN')")
     public GymClass add(@Valid @RequestBody ClassForm form) {
+        if (form.trainerId() != null) {
+            users.findById(form.trainerId()).filter(u -> u.getRole() == Role.TRAINER && u.isActive())
+                .orElseThrow(() -> bad("Choose an active trainer"));
+        }
         var c = new GymClass();
-        c.setName(form.name());
+        c.setName(form.name().trim());
         c.setDayOfWeek(form.dayOfWeek());
-        c.setStartTime(form.startTime());
+        c.setStartTime(form.startTime().withSecond(0).withNano(0));
         c.setCapacity(form.capacity());
         c.setTrainerId(form.trainerId());
         return classes.save(c);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/classes/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public void delete(@PathVariable Long id) {
+        var c = classes.lockById(id).orElseThrow(() -> notFound());
         bookings.deleteByClassId(id);
-        classes.deleteById(id);
+        classes.delete(c);
     }
 
-    /** Books the next session, or cancels it if already booked. */
-    @PostMapping("/{id}/booking")
+    @PutMapping("/classes/{id}/booking")
     @PreAuthorize("hasRole('MEMBER')")
     @Transactional
-    public void toggle(@PathVariable Long id) {
-        var c = classes.lockById(id).orElseThrow(() -> notFound());
+    public void reserve(@PathVariable Long id, @RequestParam LocalDate date, @RequestParam(defaultValue="false") boolean waitlist) {
+        var c = session(id, date);
         var me = access.me();
-        var date = next(c);
-        var existing = bookings.findByClassIdAndMemberIdAndDate(id, me.getId(), date);
-        if (existing.isPresent()) {
-            bookings.delete(existing.get());
-            return;
-        }
         if (me.getValidUntil() == null || me.getValidUntil().isBefore(date)) {
             throw bad("Renew your membership to book this class");
         }
-        if (bookings.countByClassIdAndDate(id, date) >= c.getCapacity()) {
-            throw bad("This class is full");
+        if (bookings.findByClassIdAndMemberIdAndDate(id, me.getId(), date).isPresent()) return;
+        if (!waitlist && bookings.eligibleCount(id, date) >= c.getCapacity()) {
+            throw bad("The last spot was just taken. Join the waitlist instead.");
         }
         var booking = new Booking();
         booking.setClassId(id);
@@ -94,9 +123,22 @@ public class ClassController {
         bookings.save(booking);
     }
 
-    private LocalDate next(GymClass c) {
-        var today = LocalDate.now(clock);
-        var date = today.with(TemporalAdjusters.nextOrSame(c.getDayOfWeek()));
-        return date.equals(today) && !c.getStartTime().isAfter(LocalTime.now(clock)) ? date.plusWeeks(1) : date;
+    @DeleteMapping("/classes/{id}/booking")
+    @PreAuthorize("hasRole('MEMBER')")
+    @Transactional
+    public void cancel(@PathVariable Long id, @RequestParam LocalDate date) {
+        session(id, date);
+        bookings.findByClassIdAndMemberIdAndDate(id, access.me().getId(), date).ifPresent(bookings::delete);
+    }
+
+    private GymClass session(Long id, LocalDate date) {
+        var c = classes.lockById(id).orElseThrow(() -> notFound());
+        if (!next(c, LocalDateTime.now(clock)).equals(date)) throw bad("That session has changed. Refresh the timetable.");
+        return c;
+    }
+
+    private LocalDate next(GymClass c, LocalDateTime now) {
+        var date = now.toLocalDate().with(TemporalAdjusters.nextOrSame(c.getDayOfWeek()));
+        return date.atTime(c.getStartTime()).isAfter(now) ? date : date.plusWeeks(1);
     }
 }

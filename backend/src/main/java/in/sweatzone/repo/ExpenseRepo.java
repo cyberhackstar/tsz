@@ -8,4 +8,5 @@ import org.springframework.data.jpa.repository.*;
 
 public interface ExpenseRepo extends JpaRepository<Expense, Long> {
     List<Expense> findAllByOrderBySpentOnDesc();
+    List<Expense> findBySpentOnBetween(LocalDate start, LocalDate end);
 }

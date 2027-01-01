@@ -1,0 +1,128 @@
+h1 {
+  margin-top: 14px;
+}
+.eyebrow {
+  font-size: 10px;
+  color: #ccc;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.metrics > * {
+  display: grid;
+  gap: 9px;
+  background: var(--panel);
+  padding: 23px 20px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: #ccc;
+  font-size: 14px;
+  font-weight: 650;
+  min-width: 0;
+}
+.metrics strong,
+.count {
+  color: var(--ink);
+  font: 800 clamp(26px, 2.7vw, 54px)/1.14 var(--body);
+  letter-spacing: -0.055em;
+  overflow-wrap: anywhere;
+}
+.metrics small {
+  color: var(--mute);
+  font-weight: 500;
+}
+.metrics a:first-child {
+  background: var(--gold);
+  color: #191917;
+  border-color: transparent;
+}
+.metrics a:first-child strong,
+.metrics a:first-child small {
+  color: #111;
+}
+.metrics a:hover {
+  border-color: var(--gold);
+}
+.cols {
+  align-items: stretch;
+}
+.panel > .between {
+  margin-bottom: 22px;
+}
+.panel h2 {
+  margin: 0;
+}
+.panel a:not(.btn) {
+  font-size: 13px;
+  font-weight: 700;
+}
+li a:hover,
+.panel > .between a {
+  color: var(--gold);
+}
+.panel b {
+  font-size: 15px;
+}
+.panel small {
+  font-size: 12px;
+  font-weight: 600;
+}
+.panel p {
+  font-size: 14px;
+  margin-top: 8px;
+  color: #ccc;
+}
+.pass {
+  background:
+    linear-gradient(85deg, #0b0b0bfa, #10101055),
+    url(/images/ropes.webp) 60% 25% / cover;
+}
+.pass h2 {
+  font: 400 38px var(--d);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  margin-top: 32px;
+}
+.pass .btn {
+  margin-top: 20px;
+}
+.count span {
+  font: 600 15px var(--body);
+  letter-spacing: 0;
+  color: var(--mute);
+}
+.days {
+  display: flex;
+  gap: 5px;
+  text-align: center;
+  margin: 18px 0 10px;
+}
+.days div {
+  border-radius: 4px;
+  padding: 8px 0;
+  flex: 1;
+  font-weight: 700;
+  font-size: 12px;
+  color: #ccc;
+  background: #29292b;
+}
+.days .visited {
+  color: #0a0a0b;
+  background: var(--gold);
+}
+@media (max-width: 760px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .metrics > * {
+    font-size: 12px;
+    padding: 14px;
+  }
+  .cols {
+    gap: 0;
+  }
+}
