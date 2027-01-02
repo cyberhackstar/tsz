@@ -19,6 +19,8 @@ import { Plans } from './plans';
 import { CheckoutPanel } from './checkout';
 import { Journal } from './journal';
 import { Barbell } from './widgets';
+import { Photos } from './photos';
+import { Birthday } from './birthday';
 
 interface Visit {
   date: string;
@@ -42,7 +44,17 @@ interface Lift {
 
 /** One member, seen by the owner, their trainer, or the member themselves. */
 @Component({
-  imports: [FormsModule, IntakeFields, RouterLink, Plans, Barbell, Journal, CheckoutPanel],
+  imports: [
+    FormsModule,
+    IntakeFields,
+    Photos,
+    Birthday,
+    RouterLink,
+    Plans,
+    Barbell,
+    Journal,
+    CheckoutPanel,
+  ],
   template: ` @if (member(); as m) {
     <div class="head">
       <div>
@@ -89,6 +101,9 @@ interface Lift {
 
     @switch (current()) {
       @case ('overview') {
+        @if (role() !== 'TRAINER') {
+          <tsz-birthday [memberId]="m.id" />
+        }
         @if (!own()) {
           <section class="panel">
             <div class="between">
@@ -325,6 +340,9 @@ interface Lift {
         <tsz-journal [memberId]="m.id" />
       }
       @case ('progress') {
+        @if (role() !== 'ADMIN') {
+          <tsz-photos [memberId]="m.id" [own]="own()" [measures]="measures()" />
+        }
         @if (weights().length > 1) {
           <div class="panel">
             <div class="between">

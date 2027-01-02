@@ -18,8 +18,9 @@ public class Alerts {
     private final ClubAlertRepo alerts;
     private final Access access;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
-    // Write in the same transaction as the activity. There are no outbound deliveries.
+    // Write in the same transaction as the activity. Push follows after commit.
     @Transactional(propagation=Propagation.MANDATORY)
     public void send(long recipient,String title,String message,String destination) {
         var a=new ClubAlert();
@@ -29,6 +30,7 @@ public class Alerts {
         a.setDestination(destination);
         a.setCreatedAt(LocalDateTime.now(clock));
         alerts.save(a);
+        events.publishEvent(a); // pushed to devices only after this transaction commits
     }
 
     @GetMapping

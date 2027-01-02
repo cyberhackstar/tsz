@@ -10,6 +10,11 @@ import lombok.*;
 @Getter
 @Setter
 public class User {
+    private LocalDate birthDate;
+    /** The member's own choice to let their current coach open progress photos. */
+    @org.hibernate.annotations.ColumnDefault("false") private boolean sharePhotos;
+    /** Default payroll commission for a trainer, as a whole percentage. */
+    @org.hibernate.annotations.ColumnDefault("0") private int commissionRate;
     @Column(length=254) private String email;
     @org.hibernate.annotations.ColumnDefault("false") private boolean emailOptIn;
     @org.hibernate.annotations.ColumnDefault("false") private boolean smsOptIn;

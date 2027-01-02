@@ -8,4 +8,5 @@ import org.springframework.data.jpa.repository.*;
 
 public interface ProgressRepo extends JpaRepository<Progress, Long> {
     List<Progress> findByMemberIdOrderByDateAscIdAsc(Long memberId);
+    List<Progress> findByMemberIdInOrderByDateAscIdAsc(Collection<Long> members);
 }

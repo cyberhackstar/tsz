@@ -30,6 +30,7 @@ const script = html.match(/src="(main-[^"]+\.js)"/)?.[1];
 assert(script);
 assert.match((await fetch(root+'/'+script)).headers.get('content-type'), /javascript/);
 assert.equal((await (await fetch(root+'/club.webmanifest')).json()).short_name,'TSZ');
+assert.equal((await (await fetch(root+'/api/public/manifest.webmanifest')).json()).short_name,'TSZ');
 await send(null,'business',null,'GET',[401]);
 const owner = await login(process.env.ADMIN_PHONE, process.env.ADMIN_PASSWORD);
 const coach = await send(owner,'trainers',{name:'CI Coach', phone:'9999999982'});
@@ -168,3 +169,29 @@ const intake={foodChoice:'VEGAN',experience:'NEW',starterDays:3,starterState:'AU
 await Promise.all([0,1].map(()=>send(members[1],profile+'/intake',intake,'PUT')));
 assert.equal((await send(trainer,profile+'/plans')).length,2);
 console.log('Verified trainer access, membership history, renewal deduplication and starter plans.');
+
+// Growth tools against real PostgreSQL: forecast, performance, a reader event, a photo and journeys.
+assert.equal((await send(owner,'insights')).forecast.length, 3);
+assert.equal((await send(owner,'performance')).trainers.length, 1);
+const reader = await send(owner,'devices',{name:'CI reader',kind:'FINGERPRINT',branchId:1});
+await send(owner,'devices/'+reader.id+'/enrolments',{memberId:first.id,externalId:'7',consent:true});
+const match = await fetch(root+'/api/public/devices/events', {method:'POST',
+  headers:{'Content-Type':'application/json','X-TSZ-Device':reader.key},
+  body:JSON.stringify({eventId:randomUUID(),userId:'7'})});
+assert.equal(match.status, 200);
+assert.equal(typeof (await match.json()).admitted, 'boolean');
+// A 1×1 JPEG.
+const pixel = Buffer.from('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==','base64');
+const photos = root+'/api/members/'+first.id+'/photos';
+const bearer = {Authorization:'Bearer '+members[0]};
+const upload = await fetch(photos+'?pose=FRONT', {method:'POST', headers:{...bearer,'Content-Type':'image/jpeg'}, body:pixel});
+assert.equal(upload.status, 200, 'photo upload');
+const gallery = await (await fetch(photos,{headers:bearer})).json();
+assert.equal((await fetch(photos+'/'+gallery.photos[0].id,{headers:bearer})).status, 200);
+await send(owner,'journeys/RENEWAL',{enabled:true,days:90},'PUT');
+const sent = (await send(owner,'journeys/run',{})).sent;
+assert(sent >= 1);
+assert.equal((await send(owner,'journeys/run',{})).sent, 0);
+await send(owner,'brand',{name:'CI Club',shortName:'CI',tagline:'',accent:'#7ee0c3'},'PUT');
+assert.equal((await (await fetch(root+'/api/public/manifest.webmanifest')).json()).short_name, 'CI');
+console.log('Growth tools verified on PostgreSQL.');

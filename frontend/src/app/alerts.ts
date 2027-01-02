@@ -12,6 +12,7 @@ import { Router, NavigationEnd } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LucideBell, LucideArrowUpRight, LucideX } from '@lucide/angular';
 import { Api, shortDate, clockTime } from './core';
+import { DeviceAlerts } from './device-alerts';
 
 interface Notice {
   id: number;
@@ -32,7 +33,7 @@ interface Notice {
 
 @Component({
   selector: 'tsz-alerts',
-  imports: [LucideBell, LucideX, LucideArrowUpRight],
+  imports: [LucideBell, LucideX, LucideArrowUpRight, DeviceAlerts],
   template: `
     <button class="bell" aria-label="Club updates" aria-haspopup="dialog" (click)="open()">
       <svg lucideBell size="17" />
@@ -47,6 +48,7 @@ interface Notice {
           <svg lucideX size="20" />
         </button>
       </div>
+      <tsz-device-alerts />
       <div class="between summary">
         <small class="mute">Latest {{ items().length }} · {{ unread() }} unread</small>
         @if (unread()) {

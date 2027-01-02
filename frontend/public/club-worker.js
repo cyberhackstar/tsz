@@ -18,6 +18,27 @@ self.addEventListener('activate', (event) => {
       ),
   );
 });
+self.addEventListener('push', (event) => {
+  let note = {};
+  try {
+    note = event.data.json();
+  } catch {
+    // An unreadable message still has to show something.
+  }
+  event.waitUntil(
+    self.registration.showNotification(note.title || 'Club update', {
+      body: note.body || '',
+      icon: '/club-192.png',
+      data: { url: note.url },
+    }),
+  );
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  // Only ever open pages of this app.
+  const path = String(event.notification.data?.url || '');
+  event.waitUntil(self.clients.openWindow(path.startsWith('/app/') ? path : '/app/home'));
+});
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method === 'GET' && url.href === self.location.origin + crest) {

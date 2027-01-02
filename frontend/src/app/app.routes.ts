@@ -1,3 +1,4 @@
+import { Type } from '@angular/core';
 import { Routes } from '@angular/router';
 import { signedIn } from './core';
 import { Landing } from './landing';
@@ -6,6 +7,12 @@ const staff = { roles: ['ADMIN', 'TRAINER'] };
 const owner = { roles: ['ADMIN'] };
 const pages = () => import('./pages');
 const member = () => import('./member').then((m) => m.Member);
+const page = (path: string, data: object, loadComponent: () => Promise<Type<unknown>>) => ({
+  path,
+  data,
+  canActivate: [signedIn],
+  loadComponent,
+});
 const ledger = (path: string) => ({
   path,
   data: owner,
@@ -98,6 +105,11 @@ export const routes: Routes = [
         canActivate: [signedIn],
         loadComponent: () => import('./routine').then((p) => p.RoutinePage),
       },
+      page('forecast', owner, () => import('./forecast').then((p) => p.Forecast)),
+      page('performance', staff, () => import('./performance').then((p) => p.Performance)),
+      page('devices', owner, () => import('./devices').then((p) => p.Devices)),
+      page('journeys', owner, () => import('./journeys').then((p) => p.Journeys)),
+      page('branding', owner, () => import('./branding').then((p) => p.Branding)),
       ledger('payments'),
       ledger('expenses'),
       ledger('memberships'),
