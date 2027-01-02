@@ -55,3 +55,11 @@ Reference — [Create a standard payment link](https://razorpay.com/docs/api/pay
 ## Updating installations that already use Flyway
 
 Keep the baseline setting false. With writes paused, back up and restore into an isolated database first. V3 assigns earlier club records to Tonk Road, leaves previous trainer commissions unattributed, and creates the operations tables. V4 adds separate personal-training credits and keeps old receipts marked as membership receipts. Check the existing branch, historic revenue and trainer statements after migration. Test with the [club operations checklist](CLUB.md) before restoring traffic.
+
+## Separate staging rehearsal
+
+Use a dedicated checkout of the release under review. From its repository root, run `./ops/staging.sh`. The first run builds the two production images, starts a private PostgreSQL 17 database under project `tsz-staging`, and waits for the public club API. The default local origin is http://127.0.0.1:4088. Set TSZ_STAGE_PORT before running if that port is occupied. The dedicated .env.staging file stores a random initial password and secrets with mode 600. Keep the file and volume together. Use the initial owner credentials privately, then change the owner password in the app. Regeneration of this file does not reset an existing account.
+
+Use synthetic records. A fresh staging database contains the owner, Tonk Road branch and starting membership. Create a trainer and a member to test enrolment. Provider credentials, the legacy baseline flag and direct self-check-in are disabled by the launcher. Give testers access through a restricted HTTPS tunnel only after verifying the instance locally. Commands `./ops/staging.sh ps`, `./ops/staging.sh logs` and `./ops/staging.sh stop` target the same project and retain data. The launcher never publishes a domain.
+
+PR checks use a separate disposable Compose project on a GitHub runner. They exercise the Angular build through Nginx, the real API and PostgreSQL, then restore a backup into another database and count receipts. The runner removes its own temporary project after the test. This process does not deploy to any VM.

@@ -32,3 +32,15 @@ jobs:
           bash -n ops/backup.sh
           DB_PASSWORD=ci-only ADMIN_PHONE=9000000000 ADMIN_PASSWORD=ci-only JWT_SECRET=ci-only docker compose config -q
           docker run --rm --add-host backend:127.0.0.1 -v "$PWD/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.27-alpine nginx -t
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Build the production containers and verify PostgreSQL, Nginx, bookings and backup restore
+        run: |
+          bash -n ops/staging.sh
+          bash -n ops/ci-smoke.sh
+          ./ops/ci-smoke.sh

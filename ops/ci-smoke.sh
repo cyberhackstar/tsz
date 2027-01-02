@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# This script creates and tears down a disposable CI-only Compose project.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+[[ "${GITHUB_ACTIONS:-}" == true ]] || { echo 'Run ops/staging.sh to use a persistent staging instance.' >&2; exit 2; }
+export COMPOSE_PROJECT_NAME="tsz-ci-$(openssl rand -hex 8)"
+export TSZ_HTTP_PORT=18488 COMPOSE_FILE=docker-compose.yml
+export ADMIN_PHONE=9000000000 ADMIN_PASSWORD="$(openssl rand -hex 18)"
+export JWT_SECRET="$(openssl rand -hex 48)" DB_PASSWORD="$(openssl rand -hex 20)"
+export BASELINE_EXISTING_TSZ=false SELF_CHECK_IN=false TSZ_WA_ENABLED=false
+export TSZ_AI_KEY='' TSZ_WA_TOKEN='' RAZORPAY_KEY_ID='' RAZORPAY_KEY_SECRET='' RAZORPAY_WEBHOOK_SECRET=''
+scratch=$(mktemp -d)
+cleanup() {
+  docker compose down -v --remove-orphans
+  rm -rf "$scratch"
+}
+trap cleanup EXIT
+docker compose up -d --build
+base="http://127.0.0.1:$TSZ_HTTP_PORT"
+for attempt in {1..90}; do
+  if curl --silent --fail --max-time 3 "$base/api/public/club" >"$scratch/club.json" && grep -q '"branches"' "$scratch/club.json";then
+    break
+  fi
+  sleep 2
+done
+docker compose exec -T web nginx -t
+node ops/staging-smoke.mjs
+./ops/backup.sh "$scratch"
+sha256sum --check "$scratch"/*.sha256
+docker compose exec -T db createdb -U sweatzone restored
+docker compose exec -T db pg_restore -U sweatzone --exit-on-error --no-owner -d restored <"$scratch"/*.dump
+actual=$(docker compose exec -T db psql -XAt -U sweatzone -d restored -c 'select count(*) from payments where amount>0')
+[[ "$actual" == 3 ]]
+echo "Backup restored and three test receipts verified."
