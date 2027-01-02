@@ -10,6 +10,24 @@ Business insights counts collections and expenses on their posting dates, includ
 
 The acquisition table groups leads by the visitor-supplied utm_source tag. Treat it as a label. Enrolments require a linked account created through the desk. Paid counts linked accounts with a positive receipt in the period. Collections include their receipts in that period. Use the branch comparison for cash reporting because attribution to a lead can differ from the location that accepted payment.
 
+## Pauses and referrals
+
+The owner sets club-wide terms in **Member benefits → Club policy**. Both allowances start at zero in PostgreSQL. The demo offers 14 pause days per year and seven days per paid referral. Changing the terms requires the version of the rules that the owner opened. Reload if another session has saved newer terms.
+
+### Pause requests
+
+Choose up to 90 days per year. A pause charges both boundary dates to the calendar year of its first day, using Jaipur time. A member can have one pending or approved future or current pause. Dates must fit within the existing paid term. A pending request leaves entry open and expires if the start day has passed. Members can withdraw a pending request.
+
+On approval the server rechecks the current allowance, dates, attendance for today and any class, waitlist or private booking conflicts. Resolve conflicts with the member before approval. Approval adds the requested days to the membership and invalidates open entry codes. Manual, badge and QR admission stop on the selected dates, as do bookings for those dates. Earlier and later dates remain available within the paid term. Private pack expiry is independent. A member on pause still has access to their account and coach.
+
+When an owner resumes a member, today is the first day back. Only completed days remain credited. Cancelling a future pause removes all extra days. If another reservation relies on those days, resolve it before resuming. Historical receipts always show the original term.
+
+### Referral credits
+
+Members with active access can generate a link or invitation QR and disable it later. The WhatsApp button opens a draft. The app does not deliver it automatically. Invitations can still introduce visitors when reward days are zero. Submitting the public form with a current link records the invite and the offered days (up to 60). A campaign label alone cannot earn a reward. A disabled, paused, expired or self-referring account earns no attribution on new forms.
+
+Enrol the visitor from that enquiry. The owner checks their first positive membership receipt and the referring member, then credits the days. Complimentary plans and training packs are excluded. The owner can follow the linked member records to confirm identity before crediting. Verify the referral is genuine, especially for duplicate enquiries or shared contact details. Expired referring members must renew before credit. Pending credits use the original offer even if the policy changes. Repeat approval cannot add days twice or create more revenue. Members see only aggregate enquiry, paid-join and reward totals. The first-receipt figure covers all referred sign-ups. Business insights includes subsequent payments in its selected time window.
+
 ## Personal training and payroll
 
 - Only the owner records payment for a pack. It requires a current membership and active trainer. Enter the amount already collected in whole rupees. A pack and its receipt commit together. Purchases made through the desk use a unique request ID. Check the ledger before initiating a new sale following an uncertain network response.

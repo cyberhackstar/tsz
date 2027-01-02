@@ -384,4 +384,141 @@ class ClubWorkflowsTest {
         call(member,post("/api/training/slots"),Map.of("date",tomorrow,"hour",11)).andExpect(status().isForbidden());
         call(coach,post("/api/training/slots"),Map.of("date",tomorrow,"hour",11)).andExpect(status().isOk());
     }
+    private static final String BENEFITS="/api/benefits", PAUSES=BENEFITS+"/pauses";
+
+    @Test
+    void aPauseProtectsAccessAndReturnsUnusedDaysWhenResumed() throws Exception {
+        var today=LocalDate.now(clock);
+        var original=user(member).getValidUntil();
+        var period=Map.of("startsOn",today,"endsOn",today.plusDays(1));
+        call(member,post("/api/gate/pass"),null).andExpect(status().isOk());
+        call(member,post(PAUSES),Map.of("startsOn",today,"endsOn",today.plusDays(14))).andExpect(status().isBadRequest());
+        call(member,post(PAUSES),Map.of("startsOn",today.minusDays(1),"endsOn",today)).andExpect(status().isBadRequest());
+        var id=read(call(member,post(PAUSES),period).andExpect(status().isOk())).path("id").asLong();
+        var url=PAUSES+"/"+id;
+        call(member,post(PAUSES),period).andExpect(status().isBadRequest());
+        call(second,delete(url),null).andExpect(status().isNotFound());
+        call(coach,get(BENEFITS+"/desk"),null).andExpect(status().isForbidden());
+        var approval=Map.of("state","APPROVED");
+        call(member,post(url+"/review"),approval).andExpect(status().isForbidden());
+        call(owner,post(url+"/review"),approval).andExpect(status().isOk());
+        call(owner,post(url+"/review"),approval).andExpect(status().isBadRequest());
+        assertThat(user(member).getValidUntil()).isEqualTo(original.plusDays(2));
+        assertThat(passes.existsById(user(member).getId())).isFalse();
+        call(member,get(BENEFITS+"/mine"),null).andExpect(jsonPath("$.requests[0].state").value("ACTIVE"));
+        call(owner,get("/api/dashboard"),null).andExpect(jsonPath("$.paused").value(1));
+        call(member,post("/api/gate/pass"),null).andExpect(status().isBadRequest());
+        call(coach,post(path(member)+"/attendance"),null).andExpect(status().isBadRequest());
+        call(member,put("/api/classes/"+classes.findAll().getFirst().getId()+"/booking?date="+today.plusDays(1)),null)
+            .andExpect(status().isBadRequest());
+        call(member,post(BENEFITS+"/invite"),null).andExpect(status().isBadRequest());
+        call(owner,post(url+"/resume"),null).andExpect(status().isOk());
+        call(owner,post(url+"/resume"),null).andExpect(status().isBadRequest());
+        assertThat(user(member).getValidUntil()).isEqualTo(original);
+        call(member,post("/api/gate/pass"),null).andExpect(status().isOk());
+        call(owner,post(path(member)+"/attendance"),null).andExpect(status().isOk());
+        call(member,post(PAUSES),period).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void classConflictIsCheckedAgainAtApprovalAndWithdrawalsAreFinal() throws Exception {
+        var day=LocalDate.now(clock).plusDays(1);
+        var period=Map.of("startsOn",day,"endsOn",day);
+        var id=read(call(member,post(PAUSES),period).andExpect(status().isOk())).path("id").asLong();
+        var url="/api/classes/"+classes.findAll().getFirst().getId()+"/booking?date="+day;
+        call(member,put(url),null).andExpect(status().isOk());
+        call(owner,post(PAUSES+"/"+id+"/review"),Map.of("state","APPROVED")).andExpect(status().isBadRequest());
+        call(member,delete(PAUSES+"/"+id),null).andExpect(status().isOk());
+        call(member,post(PAUSES),period).andExpect(status().isBadRequest());
+        call(member,delete(url),null).andExpect(status().isOk());
+        call(owner,post(PAUSES+"/"+id+"/review"),Map.of("state","APPROVED")).andExpect(status().isBadRequest());
+        call(member,post(PAUSES),period).andExpect(status().isOk());
+    }
+
+    @Test
+    void privateTrainingAndPausesCannotOverlapInEitherOrder() throws Exception {
+        var slot=appointments.findAll().getFirst();
+        var day=slot.getStartsAt().toLocalDate();
+        var period=Map.of("startsOn",day,"endsOn",day);
+        var sale=Map.of("count",2,"mode","UPI","requestId",UUID.randomUUID(),"amount",2000,"expiresOn",day);
+        call(owner,post("/api/training/packs/"+user(member).getId()),sale).andExpect(status().isOk());
+        var url="/api/training/slots/"+slot.getId();
+        call(member,put(url),null).andExpect(status().isOk());
+        call(member,post(PAUSES),period).andExpect(status().isBadRequest());
+        appointments.flush();
+        call(member,delete(url+"?revision="+slot.getRevision()),null).andExpect(status().isOk());
+        var id=read(call(member,post(PAUSES),period).andExpect(status().isOk())).path("id").asLong();
+        call(owner,post(PAUSES+"/"+id+"/review"),Map.of("state","APPROVED")).andExpect(status().isOk());
+        call(member,put(url),null).andExpect(status().isBadRequest());
+        assertThat(packs.findAll().getFirst().getRemaining()).isEqualTo(2);
+    }
+
+    @Test
+    void onlyPaidReferralsEarnTheOriginalOfferExactlyOnce() throws Exception {
+        var until=user(member).getValidUntil();
+        var before=read(call(owner,get(BENEFITS+"/desk"),null)).path("rules");
+        var code=read(call(member,post(BENEFITS+"/invite"),null)).path("code").asText();
+        assertThat(code).hasSize(36);
+        call(null,post("/api/public/leads"),Map.of("name","New visitor","phone","9999999998","invite",code))
+            .andExpect(status().isOk());
+        var lead=leads.findAllByOrderByIdDesc().getFirst();
+        assertThat(lead.getSource()).isEqualTo("Member invite");
+        var rules=Map.of("pauseDays",0,"referralDays",3,"version",before.path("version").asLong());
+        call(coach,put(BENEFITS+"/rules"),rules).andExpect(status().isForbidden());
+        call(owner,put(BENEFITS+"/rules"),rules).andExpect(status().isOk());
+        call(owner,put(BENEFITS+"/rules"),rules).andExpect(status().isBadRequest());
+        var credit=BENEFITS+"/referrals/"+lead.getId()+"/credit";
+        call(owner,post(credit),null).andExpect(status().isBadRequest());
+        call(owner,post("/api/leads/"+lead.getId()+"/enrol"),Map.of()).andExpect(status().isOk());
+        call(owner,post(credit),null).andExpect(status().isBadRequest());
+        var payload=Map.of("membershipId",memberships.findAll().getFirst().getId(),"requestId",UUID.randomUUID(),"mode","UPI");
+        call(owner,post("/api/members/"+lead.getMemberId()+"/payments"),payload).andExpect(status().isOk());
+        var original=payments.findByMemberIdOrderByIdDesc(lead.getMemberId()).getFirst();
+        call(owner,get("/api/dashboard"),null).andExpect(jsonPath("$.rewards").value(1));
+        call(owner,get(BENEFITS+"/desk"),null).andExpect(jsonPath("$.referrals[0].state").value("PAID"))
+            .andExpect(jsonPath("$.referrals[0].receipt.id").value(original.getId()))
+            .andExpect(jsonPath("$.referrals[0].receipt.amount").value(original.getAmount()));
+        var count=payments.count();
+        call(member,post(credit),null).andExpect(status().isForbidden());
+        for(int i=0;i<2;i++) call(owner,post(credit),null).andExpect(status().isOk());
+        assertThat(payments.count()).isEqualTo(count);
+        call(owner,get("/api/dashboard"),null).andExpect(jsonPath("$.rewards").value(0));
+        assertThat(user(member).getValidUntil()).isEqualTo(until.plusDays(7));
+        var report=call(member,get(BENEFITS+"/mine"),null).andExpect(jsonPath("$.earned").value(7))
+            .andExpect(jsonPath("$.paid").value(1)).andReturn().getResponse().getContentAsString();
+        assertThat(report).doesNotContain("New visitor","9999999998");
+        call(second,get(BENEFITS+"/mine"),null).andExpect(jsonPath("$.enquiries").value(0));
+    }
+
+    @Test
+    void selfReferralsAndRevokedLinksCannotEarnCredit() throws Exception {
+        var url=BENEFITS+"/invite";
+        var code=read(call(member,post(url),null)).path("code").asText();
+        call(null,post("/api/public/leads"),Map.of("name","Self","phone",member,"invite",code)).andExpect(status().isOk());
+        call(member,delete(url),null).andExpect(status().isOk());
+        call(null,post("/api/public/leads"),Map.of("name","Other","phone","9999999999","invite",code,"source","Member invite"))
+            .andExpect(status().isOk());
+        assertThat(leads.findAllByOrderByIdDesc().getFirst().getSource()).isNotEqualTo("Member invite");
+        call(member,get(BENEFITS+"/mine"),null).andExpect(jsonPath("$.enquiries").value(0));
+        call(member,post(url),null).andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.not(code)));
+    }
+
+    @Test
+    void complimentaryPlansAndTrainingDoNotUnlockReferralDays() throws Exception {
+        var code=read(call(member,post(BENEFITS+"/invite"),null)).path("code").asText();
+        call(null,post("/api/public/leads"),Map.of("name","Visitor","phone","9999999997","invite",code))
+            .andExpect(status().isOk());
+        var lead=leads.findAllByOrderByIdDesc().getFirst();
+        call(owner,post("/api/leads/"+lead.getId()+"/enrol"),Map.of("trainerId",user(coach).getId())).andExpect(status().isOk());
+        var plan=read(call(owner,post("/api/memberships"),Map.of("name","Trial","months",1,"price",0,"active",true))
+            .andExpect(status().isOk()));
+        call(owner,post("/api/members/"+lead.getMemberId()+"/payments"),
+            Map.of("membershipId",plan.path("id").asLong(),"requestId",UUID.randomUUID(),"mode","Cash")).andExpect(status().isOk());
+        var sale=Map.of("count",1,"mode","UPI","requestId",UUID.randomUUID(),"amount",500,"expiresOn",LocalDate.now(clock).plusDays(1));
+        call(owner,post("/api/training/packs/"+lead.getMemberId()),sale).andExpect(status().isOk());
+        call(owner,get(BENEFITS+"/desk"),null).andExpect(jsonPath("$.referrals[0].state").value("ENROLLED"))
+            .andExpect(jsonPath("$.referrals[0].receipt").doesNotExist());
+        call(owner,get("/api/dashboard"),null).andExpect(jsonPath("$.rewards").value(0));
+        call(owner,post(BENEFITS+"/referrals/"+lead.getId()+"/credit"),null).andExpect(status().isBadRequest());
+    }
 }

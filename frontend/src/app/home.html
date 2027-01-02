@@ -40,6 +40,30 @@
   <p role="status" class="mute">Loading your day…</p>
 } @else {
   @if (dashboard(); as d) {
+    @if (d.requests || d.paused || d.rewards) {
+      <a class="panel between" routerLink="/app/benefits">
+        <div class="row">
+          @if (d.requests) {
+            <span
+              ><b class="gold">{{ d.requests }}</b> pause
+              {{ d.requests === 1 ? 'request' : 'requests' }} to review</span
+            >
+          }
+          @if (d.paused) {
+            <span
+              ><b class="gold">{{ d.paused }}</b> paused today</span
+            >
+          }
+          @if (d.rewards) {
+            <span
+              ><b class="gold">{{ d.rewards }}</b> referral
+              {{ d.rewards === 1 ? 'reward' : 'rewards' }} to review</span
+            >
+          }
+        </div>
+        <span class="link">Member benefits ↗</span>
+      </a>
+    }
     <div class="metrics">
       <a routerLink="/app/payments"
         >Collected this month<strong>{{ money(month()?.income ?? 0) }}</strong
@@ -100,15 +124,19 @@
       <section class="panel pass">
         <div class="eyebrow">The Sweat Zone &nbsp; / &nbsp; Member</div>
         <h2>{{ me().name }}</h2>
-        @if (daysLeft(me().validUntil) >= 0) {
+        @if (isPaused(me())) {
+          <p>Paused through {{ shortDate(me().pauseThrough!) }}</p>
+        } @else if (daysLeft(me().validUntil) >= 0) {
           <p>Active until {{ shortDate(me().validUntil!) }}</p>
         } @else {
           <p>Membership inactive</p>
         }
-        <a class="btn small" routerLink="/app/me/payments"
-          >{{ daysLeft(me().validUntil) <= 7 ? 'Renew membership' : 'View payments'
-          }}<svg lucideArrowRight size="16"
-        /></a>
+        <div class="row">
+          <a class="btn small" routerLink="/app/me/payments"
+            >{{ daysLeft(me().validUntil) <= 7 ? 'Renew membership' : 'View payments'
+            }}<svg lucideArrowRight size="16" /></a
+          ><a class="btn small ghost" routerLink="/app/benefits">My benefits</a>
+        </div>
       </section>
       <section class="panel">
         <div class="between">
@@ -122,7 +150,13 @@
           }
         </div>
         <p class="mute">
-          {{ checkedIn() ? 'Checked in today' : 'Show your gym pass when you arrive.' }}
+          {{
+            isPaused(me())
+              ? 'Entry will resume after your pause.'
+              : checkedIn()
+                ? 'Checked in today'
+                : 'Show your gym pass when you arrive.'
+          }}
         </p>
       </section>
     </div>

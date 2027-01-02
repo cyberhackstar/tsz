@@ -136,8 +136,7 @@
             <div class="num">{{ time(s.startsAt.slice(11)) }}</div>
           </div>
           <div>
-            <b>{{ s.trainer }}</b
-            ><small
+            <b>{{ s.trainer }}</b><small
               >{{ location(s.branchId) }}
               @if (s.member) {
                 · {{ s.member }}
@@ -148,8 +147,12 @@
         <div class="row">
           <b class="state">{{ s.state.replace('_', ' ') }}</b>
           @if (client && s.state === 'OPEN') {
-            <button class="btn small" [disabled]="busy() || !valid(s)" (click)="reserve(s)">
-              Reserve · 1 credit
+            <button
+              class="btn small"
+              [disabled]="busy() || paused(s) || !valid(s)"
+              (click)="reserve(s)"
+            >
+              {{ paused(s) ? 'Membership paused' : 'Reserve · 1 credit' }}
             </button>
           }
           @if (

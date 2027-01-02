@@ -32,4 +32,8 @@ docker compose exec -T db createdb -U sweatzone restored
 docker compose exec -T db pg_restore -U sweatzone --exit-on-error --no-owner -d restored <"$scratch"/*.dump
 actual=$(docker compose exec -T db psql -XAt -U sweatzone -d restored -c 'select count(*) from payments where amount>0')
 [[ "$actual" == 3 ]]
-echo "Backup restored and three test receipts verified."
+benefits=$(docker compose exec -T db psql -XAt -U sweatzone -d restored -c   "SELECT COUNT(*) FROM membership_pauses p JOIN leads l ON l.referrer_id=p.member_id
+   JOIN users u ON u.id=p.member_id WHERE p.state='APPROVED' AND p.credited_days=1
+   AND l.rewarded_on IS NOT NULL AND l.reward_days=7 AND u.valid_until=l.reward_expiry+1")
+[[ "$benefits" == 1 ]]
+echo "Backup restored. Verified three receipts, one referral reward and one approved pause."

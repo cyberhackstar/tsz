@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class Bootstrap implements ApplicationRunner {
+    private final BenefitRulesRepo rules;
     private final BranchRepo branches;
     private final AppointmentRepo appointments;
     private final UserRepo users;
@@ -41,6 +42,14 @@ public class Bootstrap implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        if (rules.count()==0) {
+            var settings=new BenefitRules();
+            if(env.acceptsProfiles(Profiles.of("demo"))) {
+                settings.setPauseDays(14);
+                settings.setReferralDays(7);
+            }
+            rules.save(settings);
+        }
         if (branches.count() == 0) {
             var branch = new Branch();
             branch.setName("Tonk Road");

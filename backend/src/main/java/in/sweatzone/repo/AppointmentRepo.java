@@ -12,4 +12,5 @@ public interface AppointmentRepo extends JpaRepository<Appointment, Long> {
     List<Appointment> findByStartsAtGreaterThanEqualOrderByStartsAt(LocalDateTime since);
     List<Appointment> findByTrainerIdAndStartsAtGreaterThanEqual(long trainer,LocalDateTime since);
     List<Appointment> findByMemberIdAndStartsAtBetween(long member,LocalDateTime begin,LocalDateTime end);
+    boolean existsByMemberIdAndStartsAtGreaterThanEqual(long memberId,LocalDateTime start);
 }

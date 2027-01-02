@@ -68,7 +68,7 @@ public class ClassController {
             var date = next(c, now);
             var line = filtered.getOrDefault(c.getId(), List.of()).stream()
                 .filter(b -> date.equals(b.getDate())).map(b -> people.get(b.getMemberId()))
-                .filter(u -> u != null && u.isActive() && u.getValidUntil() != null && !u.getValidUntil().isBefore(date)).toList();
+                .filter(u -> u != null && u.canAttend(date)).toList();
             int pos = viewer == null ? -1 : line.stream().map(User::getId).toList().indexOf(viewer.getId());
             boolean staff = viewer != null && (viewer.getRole() == Role.ADMIN || viewer.getId().equals(c.getTrainerId()));
             var roster = staff ? line.stream().limit(c.getCapacity()).map(User::getName).toList() : List.<String>of();
@@ -119,7 +119,8 @@ public class ClassController {
         var start = date.atTime(c.getStartTime());
         if (!appointments.findByMemberIdAndStartsAtBetween(me.getId(),start.minusMinutes(59),start.plusMinutes(59)).isEmpty())
             throw bad("This class overlaps your personal training booking");
-        if (me.getValidUntil() == null || me.getValidUntil().isBefore(date)) {
+        if (me.paused(date)) throw bad("Your membership is paused on this date");
+        if (!me.canAttend(date)) {
             throw bad("Renew your membership to book this class");
         }
         if (bookings.findByClassIdAndMemberIdAndDate(id, me.getId(), date).isPresent()) return;

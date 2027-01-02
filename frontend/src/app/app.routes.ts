@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { signedIn } from './core';
 import { Landing } from './landing';
-import { Login, Password } from './public';
 
 const staff = { roles: ['ADMIN', 'TRAINER'] };
 const owner = { roles: ['ADMIN'] };
@@ -16,13 +15,23 @@ const ledger = (path: string) => ({
 
 export const routes: Routes = [
   { path: '', component: Landing },
-  { path: 'login', component: Login },
-  { path: 'password', component: Password, canActivate: [signedIn] },
+  { path: 'login', loadComponent: () => import('./public').then((p) => p.Login) },
+  {
+    path: 'password',
+    loadComponent: () => import('./public').then((p) => p.Password),
+    canActivate: [signedIn],
+  },
   {
     path: 'app',
     canActivate: [signedIn],
     loadComponent: () => import('./shell').then((s) => s.Shell),
     children: [
+      {
+        path: 'benefits',
+        data: { roles: ['ADMIN', 'MEMBER'] },
+        canActivate: [signedIn],
+        loadComponent: () => import('./benefits').then((p) => p.Benefits),
+      },
       { path: 'training', loadComponent: () => import('./training').then((p) => p.Training) },
       { path: 'home', loadComponent: () => import('./home').then((p) => p.Home) },
       {

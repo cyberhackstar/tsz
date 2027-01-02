@@ -3,7 +3,7 @@ import jsQR from 'jsqr';
 import { Component, ElementRef, OnDestroy, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Api, User, daysLeft, today, shortDate } from './core';
+import { Api, isPaused, User, daysLeft, today, shortDate } from './core';
 
 @Component({
   imports: [FormsModule, RouterLink],
@@ -20,6 +20,9 @@ import { Api, User, daysLeft, today, shortDate } from './core';
           <a class="btn" routerLink="/app/me/workout">Open workout</a>
         } @else if (!ready()) {
           <p>Checking membership…</p>
+        } @else if (isPaused(me())) {
+          <p>Membership paused through {{ shortDate(me().pauseThrough!) }}.</p>
+          <a class="btn" routerLink="/app/benefits">View pause details</a>
         } @else if (!active()) {
           <p>Your membership isn’t active.</p>
           <a routerLink="/app/me/payments" class="btn">Renew membership</a>
@@ -126,6 +129,8 @@ export class Gate implements OnDestroy {
   scanning = signal(false);
   qr = signal('');
   remaining = signal(0);
+  shortDate = shortDate;
+  isPaused = isPaused;
   ready = signal(false);
   busy = signal(false);
   checked = signal(false);

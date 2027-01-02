@@ -2,7 +2,18 @@ import { Branch } from './core';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Api, Membership, Payment, Toast, Trainer, User, daysLeft, money, today } from './core';
+import {
+  Api,
+  isPaused,
+  Membership,
+  Payment,
+  Toast,
+  Trainer,
+  User,
+  daysLeft,
+  money,
+  today,
+} from './core';
 import { Plans } from './plans';
 import { CheckoutPanel } from './checkout';
 import { Journal } from './journal';
@@ -42,7 +53,9 @@ interface Lift {
           {{
             left() < 0
               ? 'Membership not active'
-              : 'Active until ' + m.validUntil + ', ' + left() + ' days left'
+              : isPaused(m)
+                ? 'Paused through ' + m.pauseThrough + ' · Valid until ' + m.validUntil
+                : 'Active until ' + m.validUntil + ', ' + left() + ' days left'
           }}
         </p>
       </div>
@@ -51,7 +64,11 @@ interface Lift {
           checkedIn() ? 'Checked in today' : 'Gym pass'
         }}</a>
       } @else {
-        <button class="btn" (click)="checkIn()" [disabled]="!m.active || checkedIn() || left() < 0">
+        <button
+          class="btn"
+          (click)="checkIn()"
+          [disabled]="!m.active || isPaused(m) || checkedIn() || left() < 0"
+        >
           {{ checkedIn() ? 'Checked in today' : 'Mark present' }}
         </button>
       }
@@ -377,6 +394,7 @@ export class Member {
     'journal',
     ...(this.role() === 'TRAINER' ? [] : ['payments']),
   ]);
+  isPaused = isPaused;
   left = computed(() => daysLeft(this.member()?.validUntil ?? null));
   checkedIn = computed(() => this.visits().some((v) => v.date === today()));
   week = computed(

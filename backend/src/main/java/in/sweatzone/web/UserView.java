@@ -17,10 +17,10 @@ import org.springframework.web.bind.annotation.*;
 
 public record UserView(Long id, String name, String phone, Role role, boolean active,
         boolean mustChangePassword, Long trainerId, LocalDate validUntil, LocalDate joinedOn,
-        String goal, Integer heightCm, long branchId) {
+        String goal, Integer heightCm, long branchId, LocalDate pauseFrom, LocalDate pauseThrough) {
     static UserView of(User u) {
         return new UserView(u.getId(), u.getName(), u.getPhone(), u.getRole(), u.isActive(),
             u.isMustChangePassword(), u.getTrainerId(), u.getValidUntil(), u.getJoinedOn(),
-            u.getGoal(), u.getHeightCm(), u.getBranchId());
+            u.getGoal(), u.getHeightCm(), u.getBranchId(), u.getPauseFrom(), u.getPauseThrough());
     }
 }

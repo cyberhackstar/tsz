@@ -99,8 +99,8 @@ public class ControlController {
         var branch=branches.findByDeviceHash(digest(key)).orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Pair this terminal"));
         var now=LocalDateTime.now(clock);
         var today=now.toLocalDate();
-        var user=users.findByBadge(match.badge().toString()).filter(m->m.getBranchId()==branch.getId() && m.isActive() &&
-            m.getRole()==Role.MEMBER && m.getValidUntil()!=null && !m.getValidUntil().isBefore(today))
+        var user=users.lockByBadge(match.badge().toString()).filter(m->m.getBranchId()==branch.getId() &&
+            m.getRole()==Role.MEMBER && m.canAttend(today))
             .orElseThrow(()->bad("Admission denied"));
         if(attendance.existsByMemberIdAndDate(user.getId(),today)) throw bad("Already checked in today");
         var visit = new Attendance();

@@ -1,4 +1,4 @@
-import { Branch } from './core';
+import { Branch, isPaused } from './core';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -130,6 +130,7 @@ type Form = { value: any; reset(): void };
         >
           <option value="all">Everyone</option>
           <option value="active">Active</option>
+          <option value="paused">Paused</option>
           <option value="soon">Ending soon</option>
           <option value="due">Not active</option>
         </select>
@@ -161,6 +162,9 @@ type Form = { value: any; reset(): void };
                 <td>{{ m.goal }}</td>
                 <td [class.bad]="days(m) < 0" [class.gold]="days(m) >= 0 && days(m) <= 7">
                   {{ m.active ? m.validUntil || 'Not paid yet' : 'Blocked' }}
+                  @if (m.active && isPaused(m)) {
+                    <br /><small class="gold">Paused through {{ m.pauseThrough }}</small>
+                  }
                 </td>
                 @if (admin) {
                   <td>
@@ -181,6 +185,7 @@ type Form = { value: any; reset(): void };
     }`,
 })
 export class People {
+  isPaused = isPaused;
   branches = signal<Branch[]>([]);
   branchFilter = signal(0);
   location = (id: number) => this.branches().find((b) => b.id === id)?.name;
@@ -204,7 +209,12 @@ export class People {
       const d = this.days(m),
         f = this.filter();
       return (
-        (f === 'all' || (f === 'due' ? d < 0 : f === 'soon' ? d >= 0 && d <= 7 : d >= 0)) &&
+        (f === 'all' ||
+          (f === 'paused'
+            ? m.active && isPaused(m)
+            : f === 'due'
+              ? d < 0
+              : !isPaused(m) && d >= 0 && (f !== 'soon' || d <= 7))) &&
         (!this.branchFilter() || m.branchId === this.branchFilter()) &&
         (m.name + m.phone).toLowerCase().includes(this.query().toLowerCase())
       );
@@ -322,7 +332,7 @@ export class Templates {
               class="btn"
               style="margin-top:12px"
               [class.ghost]="c.mine"
-              [disabled]="busy()"
+              [disabled]="busy() || (!c.mine && paused(c.date))"
               (click)="book(c)"
             >
               {{
@@ -330,9 +340,11 @@ export class Templates {
                   ? c.waitPosition
                     ? 'Leave waitlist'
                     : 'Cancel booking'
-                  : c.booked === c.capacity
-                    ? 'Join waitlist'
-                    : 'Book spot'
+                  : paused(c.date)
+                    ? 'Membership paused'
+                    : c.booked === c.capacity
+                      ? 'Join waitlist'
+                      : 'Book spot'
               }}
             </button>
           }
@@ -357,6 +369,8 @@ export class Classes {
   private toast = inject(Toast);
   role = this.api.user()!.role;
   days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+  profile = signal(this.api.user()!);
+  paused = (date: string) => isPaused(this.profile(), date);
   classes = signal<GymClass[]>([]);
   busy = signal(false);
   shortDate = shortDate;
@@ -366,7 +380,12 @@ export class Classes {
     this.load();
   }
   async load() {
-    this.classes.set(await this.api.get<GymClass[]>('/classes'));
+    const [classes, me] = await Promise.all([
+      this.api.get<GymClass[]>('/classes'),
+      this.role === 'MEMBER' ? this.api.get<User>('/me') : null,
+    ]);
+    if (me) this.profile.set(me);
+    this.classes.set(classes);
     if (this.role === 'ADMIN') this.trainers.set(await this.api.get<Trainer[]>('/trainers'));
   }
   async add(f: Form) {

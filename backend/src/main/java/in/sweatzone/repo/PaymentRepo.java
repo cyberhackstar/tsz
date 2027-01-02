@@ -15,4 +15,15 @@ public interface PaymentRepo extends JpaRepository<Payment, Long> {
     List<Payment> latest();
     @Query("select coalesce(sum(p.amount),0) from Payment p where p.coachId=?1 and p.paidOn between ?2 and ?3")
     long sales(long coach,LocalDate from,LocalDate to);
+    boolean existsByMemberIdAndTrainingFalseAndAmountGreaterThan(long memberId,int minimum);
+    @Query("select distinct p.memberId from Payment p where p.training=false and p.amount>0 and p.memberId in ?1")
+    Set<Long> paidAccounts(Collection<Long> ids);
+    @Query("""
+        select p from Payment p where p.id in (
+            select min(q.id) from Payment q
+            where q.training=false and q.amount>0
+              and q.memberId in (select l.memberId from Lead l where l.referrerId is not null)
+            group by q.memberId)
+        """)
+    List<Payment> firstReferralReceipts();
 }

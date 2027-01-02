@@ -33,8 +33,8 @@ public class GateController {
     @Transactional
     public Pass issue() {
         var m = users.lockById(access.currentId()).orElseThrow(Access::notFound);
-        if (m.getValidUntil() == null || m.getValidUntil().isBefore(LocalDate.now(clock))) {
-            throw bad("Renew your membership before requesting a pass");
+        if (!m.canAttend(LocalDate.now(clock))) {
+            throw bad("Your membership is paused or inactive");
         }
         var pass = passes.findById(m.getId()).orElseGet(GatePass::new);
         pass.setMemberId(m.getId());

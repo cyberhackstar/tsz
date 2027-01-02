@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Api, Branch, Toast, User, today, shortDate, clockTime, money } from './core';
+import { Api, isPaused, Branch, Toast, User, today, shortDate, clockTime, money } from './core';
 
 interface Pack {
   id: number;
@@ -112,23 +112,28 @@ export class Training {
   );
   rows = computed(() => this.calendar()?.slots.filter((s) => s.started === this.past()) ?? []);
   location = (id: number) => this.branches().find((b) => b.id === id)?.name;
+  me = signal(this.api.user()!);
+  paused = (s: Slot) => isPaused(this.me(), s.startsAt.slice(0, 10));
   valid = (s: Slot) =>
     this.packs().some((p) => p.expiresOn >= s.startsAt.slice(0, 10) && p.remaining > 0);
   constructor() {
     this.load();
   }
   async load() {
-    const [calendar, locations] = await Promise.all([
+    const [calendar, locations, me] = await Promise.all([
       this.api.get<Calendar>('/training'),
       this.api.get<Branch[]>('/branches'),
+      this.client ? this.api.get<User>('/me') : null,
     ]);
+    if (me) this.me.set(me);
     this.calendar.set(calendar);
     this.branches.set(locations);
     if (this.client) this.packs.set(calendar.packs);
     if (this.admin) {
       this.members.set(
         (await this.api.get<User[]>('/members')).filter(
-          (m) => m.active && m.trainerId && m.validUntil && m.validUntil >= this.today,
+          (m) =>
+            m.active && !isPaused(m) && m.trainerId && m.validUntil && m.validUntil >= this.today,
         ),
       );
       if (this.selected()) await this.choose(this.selected());

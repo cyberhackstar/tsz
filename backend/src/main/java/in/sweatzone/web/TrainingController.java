@@ -85,7 +85,7 @@ public class TrainingController {
         }
         var today=LocalDate.now(clock);
         if(form.expiresOn().isBefore(today) || form.expiresOn().isAfter(today.plusYears(1))) throw bad("Choose an expiry within one year");
-        if(!member.isActive() || member.getValidUntil()==null || member.getValidUntil().isBefore(today)
+        if(!member.canAttend(today)
                 || member.getTrainerId()==null || !users.findById(member.getTrainerId()).map(User::isActive).orElse(false))
             throw bad("Assign an active trainer and check membership before selling sessions");
         var p=new Payment();
@@ -146,7 +146,7 @@ public class TrainingController {
         var start=slot.getStartsAt();
         var date=start.toLocalDate();
         if(!start.isAfter(LocalDateTime.now(clock)) || !"OPEN".equals(slot.getState())) throw bad("Hour unavailable");
-        if(!m.isActive() || m.getValidUntil()==null || m.getValidUntil().isBefore(date)) throw bad("Renew first to book this date");
+        if(!m.canAttend(date)) throw bad("Membership paused or inactive on this date");
         var groupIds=bookings.findByDateBetweenOrderByIdAsc(date.minusDays(1),date.plusDays(1)).stream()
             .filter(b->m.getId().equals(b.getMemberId())).map(Booking::getClassId).toList();
         if(classes.findAllById(groupIds).stream().anyMatch(c->overlaps(c.getDayOfWeek(),c.getStartTime(),start)))

@@ -70,6 +70,7 @@ public class BusinessController {
             long active=0, expiring=0, opportunity=0;
             for (var m:members) {
                 if (m.getBranchId()!=id) continue;
+                if(m.paused(today)) continue;
                 var expiry = m.getValidUntil();
                 var seen = lastSeen.getOrDefault(m.getId(),m.getJoinedOn());
                 int value = latest.getOrDefault(m.getId(),0);

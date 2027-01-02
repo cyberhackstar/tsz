@@ -61,8 +61,9 @@ public class AuthController {
     }
 
     @PostMapping("/auth/password")
+    @Transactional
     public Session changePassword(@Valid @RequestBody NewPassword body) {
-        var user = access.me();
+        var user = users.lockById(access.currentId()).orElseThrow(Access::notFound);
         if (!passwords.matches(body.current(), user.getPasswordHash())) {
             throw bad("Current password is wrong");
         }

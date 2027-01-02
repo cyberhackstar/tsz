@@ -6,10 +6,24 @@ import {
   LucideScanLine,
   LucideArrowRight,
 } from '@lucide/angular';
-import { Api, daysLeft, today, shortDate, clockTime, money, GymClass, User, Plan } from './core';
+import {
+  Api,
+  isPaused,
+  daysLeft,
+  today,
+  shortDate,
+  clockTime,
+  money,
+  GymClass,
+  User,
+  Plan,
+} from './core';
 import { Bar, Bars } from './widgets';
 
 interface Dashboard {
+  rewards: number;
+  requests: number;
+  paused: number;
   activeMembers: number;
   expiringSoon: number;
   expired: number;
@@ -52,6 +66,7 @@ export class Home {
   visits = signal<string[]>([]);
   ready = signal(false);
   failed = signal(false);
+  isPaused = isPaused;
   money = money;
   shortDate = shortDate;
   clockTime = clockTime;

@@ -27,4 +27,8 @@ public class Lead {
     @Column(nullable=false) private long branchId = 1;
     @org.hibernate.annotations.ColumnDefault("'Website'")
     @Column(length=60,nullable=false) private String source = "Website";
+    private Long referrerId;
+    @org.hibernate.annotations.ColumnDefault("0") private int rewardDays;
+    private LocalDate rewardedOn;
+    private LocalDate rewardExpiry;
 }

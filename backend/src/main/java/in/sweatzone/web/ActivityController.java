@@ -29,6 +29,7 @@ public class ActivityController {
         return Map.of("selfCheckIn",selfCheckIn);
     }
 
+    private final UserRepo users;
     private final AttendanceRepo attendance;
     private final ProgressRepo progress;
     private final LiftRepo lifts;
@@ -49,10 +50,11 @@ public class ActivityController {
     @PostMapping("/attendance")
     @Transactional
     public Attendance checkIn(@PathVariable Long id) {
-        var member = access.member(id);
+        var member = users.lockById(id).orElseThrow(Access::notFound);
+        access.member(id);
         var today = LocalDate.now(clock);
-        if (!member.isActive() || member.getValidUntil() == null || member.getValidUntil().isBefore(today)) {
-            throw bad("Membership is not active. Renew at the front desk.");
+        if (!member.canAttend(today)) {
+            throw bad("Membership paused or inactive. Check with the front desk.");
         }
         if (!selfCheckIn && access.me().getRole() == Role.MEMBER) {
             throw bad("Show your QR pass to a staff member at the gym");

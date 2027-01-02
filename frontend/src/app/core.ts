@@ -20,6 +20,8 @@ export interface User {
   mustChangePassword: boolean;
   trainerId: number | null;
   validUntil: string | null;
+  pauseFrom: string | null;
+  pauseThrough: string | null;
   joinedOn: string;
   goal: string | null;
   heightCm: number | null;
@@ -90,6 +92,8 @@ export interface GymClass {
 }
 
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+export const isPaused = (m: User, date = today()) =>
+  !!(m.pauseFrom && m.pauseThrough && date >= m.pauseFrom && date <= m.pauseThrough);
 export const shortDate = (d: string) =>
   new Date(d + 'T12:00').toLocaleDateString('en-IN', {
     weekday: 'short',

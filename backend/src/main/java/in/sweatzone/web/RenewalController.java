@@ -40,7 +40,7 @@ public class RenewalController {
     @PreAuthorize("hasRole('MEMBER')")
     @Transactional
     public Checkout start(@PathVariable Long planId) {
-        var member = users.lockById(access.me().getId()).orElseThrow(Access::notFound);
+        var member = users.lockById(access.currentId()).orElseThrow(Access::notFound);
         var pending = renewals.findFirstByMemberIdAndStatusOrderByCreatedAtDesc(member.getId(),"created");
         if (pending.isPresent()) return sync(member,pending.get());
         var plan = plans.findById(planId).filter(p -> p.isActive() && p.getPrice()>0)
@@ -65,7 +65,7 @@ public class RenewalController {
     @PreAuthorize("hasRole('MEMBER')")
     @Transactional
     public Checkout refresh() {
-        var member = users.lockById(access.me().getId()).orElseThrow(Access::notFound);
+        var member = users.lockById(access.currentId()).orElseThrow(Access::notFound);
         return renewals.findFirstByMemberIdAndStatusOrderByCreatedAtDesc(member.getId(), "created")
             .map(r -> sync(member,r)).orElseGet(this::current);
     }

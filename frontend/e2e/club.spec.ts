@@ -263,3 +263,85 @@ test('Offline navigation shows a reconnect screen and caches no member records',
     await context.setOffline(false);
   }
 });
+
+test('A member requests a pause on mobile and the owner approves and cancels it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(page, member);
+  await page.locator('main').getByRole('link', { name: 'My benefits' }).click();
+  const first = page.getByLabel('First day away');
+  const date = (n: number) =>
+    new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  await first.fill(date(3));
+  await page.getByLabel('Last day away').fill(date(6));
+  await expect(page.getByText(/4 days away · New expiry/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.getByRole('button', { name: 'Request pause' }).click();
+  await expect(page.getByText('Pending', { exact: true })).toBeVisible();
+  await signIn(page, owner);
+  await page.getByRole('link', { name: /1 pause request to review/ }).click();
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Approve · +4d' }).click();
+  await expect(page.getByText('Scheduled', { exact: true })).toBeVisible();
+  await page.reload();
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Cancel pause' }).click();
+  await expect(page.getByText('No open requests.')).toBeVisible();
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByText('Resumed', { exact: true })).toBeVisible();
+  await signIn(page, trainer);
+  await page.goto('/app/benefits');
+  await expect(page).toHaveURL(/app\/home/);
+});
+
+test('An invitation becomes an enquiry, paid referral and one owner-approved reward', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 810 });
+  await signIn(page, member);
+  await page.goto('/app/benefits');
+  await page.getByRole('button', { name: /Create invite link/ }).click();
+  await expect(page.getByAltText('Scan to request a club visit')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  const link = await page.getByLabel('Invitation link').inputValue();
+  expect(link).not.toContain(member);
+  await page.goto(link);
+  await expect(page.getByText(/here on a member invitation/)).toBeVisible();
+  await page.getByLabel('Your name').fill('Invite Visitor');
+  await page.getByLabel('Mobile number').fill('9888800112');
+  await page.getByRole('button', { name: 'Request a visit' }).click();
+  await expect(page.getByText('Visit requested')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, owner);
+  await page.goto('/app/benefits');
+  await expect(page.getByText('Aarav Sharma → Invite Visitor')).toBeVisible();
+  await expect(page.getByText('Credit 7 days')).toHaveCount(0);
+  await page.getByRole('link', { name: /Open enquiries/ }).click();
+  const row = page.locator('article').filter({ hasText: 'Invite Visitor' }).first();
+  await row.getByText('Enrol as member').click();
+  await row.getByText('Create member').click();
+  await page.getByText('Open member & record payment').click();
+  await page.getByRole('button', { name: 'payments', exact: true }).click();
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Record payment' }).click();
+  await expect(page.getByText('Print or save PDF')).toBeVisible();
+  await page.goto('/app/home');
+  await page.getByRole('link', { name: /1 referral reward to review/ }).click();
+  await expect(page.locator('a.proof')).toContainText('₹1,200');
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Credit 7 days' }).click();
+  await expect(page.getByText('Credited', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Credited', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Credit 7 days' })).toHaveCount(0);
+  await signIn(page, member);
+  await page.goto('/app/benefits');
+  await expect(
+    page.locator('.numbers div').filter({ hasText: 'Days earned' }).locator('strong'),
+  ).toHaveText('7');
+  await expect(page.getByText(/Invite Visitor/)).toHaveCount(0);
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Disable link' }).click();
+  await expect(page.getByRole('button', { name: /Create invite link/ })).toBeVisible();
+});

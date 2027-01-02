@@ -256,6 +256,12 @@
       } @else {
         <form #f="ngForm" (ngSubmit)="f.valid && send()">
           <h3>Request a visit</h3>
+          @if (invite) {
+            <p class="fine">
+              You’re here on a member invitation. If you join, your friend may earn extra membership
+              days.
+            </p>
+          }
           <div class="fields">
             <label
               >Your name<input

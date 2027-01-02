@@ -144,6 +144,10 @@ export class Landing {
     'Family membership',
     ...programs.map((p) => p.name),
   ];
+  private inviteParam = new URLSearchParams(location.search).get('invite') ?? '';
+  invite = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(this.inviteParam)
+    ? this.inviteParam
+    : null;
   lead = { name: '', phone: '', goal: this.goals[0], visitDate: '', preference: 'Any time' };
   constructor() {
     this.load();
@@ -153,6 +157,7 @@ export class Landing {
     try {
       this.club.set(await this.api.get<Club>('/public/club'));
       this.day.set(this.days()[0] ?? '');
+      if (this.invite && location.hash === '#visit') requestAnimationFrame(() => this.go('visit'));
     } catch {
       this.offline.set(true);
     }
@@ -186,6 +191,7 @@ export class Landing {
     try {
       await this.api.post('/public/leads', {
         ...this.lead,
+        invite: this.invite,
         branchId: this.branchId(),
         source: this.source(),
         visitDate: this.lead.visitDate || null,

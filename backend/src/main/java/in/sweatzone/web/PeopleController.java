@@ -90,6 +90,7 @@ public class PeopleController {
         });
         if (!user.getPhone().equals(body.phone()) || Boolean.FALSE.equals(body.active())) {
             user.setTokenVersion(user.getTokenVersion() + 1);
+            user.setInviteCode(null);
         }
         if (!user.getPhone().equals(body.phone())) user.setReminders(false);
         apply(user, body);
