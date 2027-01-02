@@ -64,6 +64,20 @@ Pair a trusted gateway from **Club settings** over HTTPS. Transfer the one-time 
 
 After a local match, the gateway sends POST /api/public/terminal/check-in with header X-TSZ-Terminal containing the branch key and JSON containing the badge UUID in the badge field. Permit a single entry only on HTTP 200 with admitted set to true. Deny on every other result, including timeout, and use the front desk for assistance. Never embed a gateway key in a browser. Restrict the endpoint to the gateway network at the reverse proxy. Rotating the key immediately invalidates the former credential. Verify expiry, duplicate attempts, wrong branch, unlinked references, offline failure and revocation with the actual gate before activation.
 
+## Growth tools
+
+**Forecast** estimates renewals for this month and the next two from each member's last receipt and the share of past terms renewed within 14 days. Until ten past terms exist the rate is assumed to be 70% and the page says so. Dropout scores come from fixed rules (visit gaps, falling attendance, expiry, new members without a routine) and show their reasons. Neither is a trained prediction model.
+
+**Trainer performance** counts retention from membership terms that ended in the period for currently assigned clients. Weight goals count only clients whose goal says to lose or gain and who have two weigh-ins. The default commission rate pre-fills Payroll and can be changed per payout.
+
+**Entry devices** accept a match result from a fingerprint or face reader. Pair a device, link each member to the user number on the reader after recording consent, and have the installer send `POST /api/public/devices/events` with header `X-TSZ-Device: <key>` and JSON `{"eventId":"unique-per-match","userId":"101"}`. Open the door only on HTTP 200 with `admitted` true. A second match on the same day admits without a second attendance record. Reader vendors use their own protocols, so an adapter is needed and must be tested on the actual hardware. No biometric data reaches TSZ.
+
+**Progress photos** are uploaded by the member, redrawn on the server to drop metadata, and stored in the database, so database backups contain them. The member sees them; the assigned coach only while sharing is on; the owner has no view in the app. Anyone with direct database or backup access can still read them, so restrict that access and tell members.
+
+**Journeys** are off until the owner enables them. They post club updates (birthday, missed workout, renewal, win-back) and send a push notification to subscribed devices. They do not send WhatsApp, SMS or email.
+
+**Branding and notifications.** App branding changes the signed-in and installed app, not the public website. It is one brand per installation, not multi-tenant hosting. For push, run `npx web-push generate-vapid-keys` and set `TSZ_VAPID_PUBLIC`, `TSZ_VAPID_PRIVATE` and `TSZ_VAPID_SUBJECT`. Changing the keys requires each device to turn notifications on again. On iPhone, notifications work only after the app is added to the home screen. Test on real devices over HTTPS.
+
 ## Launch checks
 
 Review signed-in write attempts in **Club settings**. The last 100 are shown for the selected actor. The activity log stores method, route pattern, numeric target where present, actor, response status and time. It omits credentials and request contents. It is an operational log, with no guarantee of tamper resistance. Configure retention, monitoring and an independent audit destination as required. Verify backup restoration and the [deployment checklist](DEPLOY.md). Test the installed web app on actual iOS and Android devices. The service worker caches only the public connection screen and the TSZ crest. Verify that disconnecting and reloading a member page shows the reconnect screen without account details or a QR pass.

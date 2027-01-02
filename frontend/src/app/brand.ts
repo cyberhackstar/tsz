@@ -1,9 +1,57 @@
-import { Component } from '@angular/core';
+import { Component, Injectable, inject, signal } from '@angular/core';
+
+export interface ClubBrand {
+  name: string;
+  shortName: string;
+  tagline: string;
+  accent: string;
+  customLogo: boolean;
+  version: number;
+}
+const original: ClubBrand = {
+  name: 'The Sweat Zone',
+  shortName: 'TSZ',
+  tagline: 'Gym & Sports Arena',
+  accent: '#e8c575',
+  customLogo: false,
+  version: 0,
+};
+
+@Injectable({ providedIn: 'root' })
+export class BrandStore {
+  readonly brand = signal(original);
+  private loading?: Promise<void>;
+  constructor() {
+    this.load();
+  }
+  load() {
+    // Plain fetch: a failed lookup keeps the original look without an error message.
+    this.loading ??= fetch('/api/public/brand')
+      .then((r) => (r.ok ? r.json() : original))
+      .then((b: ClubBrand) => this.set(b))
+      .catch(() => {})
+      .finally(() => (this.loading = undefined));
+    return this.loading;
+  }
+  set(brand: ClubBrand) {
+    this.brand.set(brand);
+    const style = document.documentElement.style;
+    // An empty value removes the override, which restores the original palette.
+    const accent = brand.accent === original.accent ? '' : brand.accent;
+    style.setProperty('--gold', accent);
+    style.setProperty('--foil', accent);
+  }
+}
 
 @Component({
   selector: 'tsz-brand',
-  template: `<img width="72" height="72" src="tsz.svg" alt="TSZ by Abhishek" /><span
-      >The Sweat Zone<small>Gym &amp; Sports Arena</small></span
+  template: `<img
+      width="72"
+      height="72"
+      [src]="brand().customLogo ? '/api/public/brand/icon/192?v=' + brand().version : 'tsz.svg'"
+      [alt]="brand().version ? brand().name : 'TSZ by Abhishek'"
+    /><span
+      >{{ brand().name }}<small>{{ brand().tagline }}</small></span
     >`,
   styles: `
     :host {
@@ -34,4 +82,6 @@ import { Component } from '@angular/core';
     }
   `,
 })
-export class Brand {}
+export class Brand {
+  brand = inject(BrandStore).brand;
+}

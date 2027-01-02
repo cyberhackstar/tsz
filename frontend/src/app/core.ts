@@ -176,6 +176,12 @@ export class Api {
   }
 
   logout() {
+    // A shared phone must not keep showing the last person's notifications.
+    navigator.serviceWorker
+      ?.getRegistration()
+      .then((r) => r?.pushManager?.getSubscription())
+      .then((s) => s?.unsubscribe())
+      .catch(() => {});
     this.token = null;
     this.user.set(null);
     sessionStorage.removeItem('tsz.token');

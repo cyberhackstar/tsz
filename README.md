@@ -67,6 +67,10 @@ npm test
 
 Playwright starts a fresh demo API on 8080 and Angular on 4300. Stop other local processes on those ports first. The QR test transfers a generated pass image directly between two isolated browser sessions. It does not use camera hardware. The payment tests simulate the provider and check the signature implementation with local fixtures.
 
+## Growth tools
+
+Forecast and dropout risk, fingerprint or face reader integration, private progress photos with comparison reports, trainer performance, automated member journeys, and a brandable installable app with push notifications. Rules and limits are in [the operations guide](ops/CLUB.md#growth-tools).
+
 ## Operation
 
 See [the deployment guide](ops/DEPLOY.md) before starting Compose. Production uses Flyway and schema validation. Upgrades from the original Hibernate-managed schema require a verified backup and a one-time baseline.

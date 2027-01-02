@@ -8,4 +8,5 @@ import org.springframework.data.jpa.repository.*;
 
 public interface LiftRepo extends JpaRepository<Lift, Long> {
     List<Lift> findByMemberIdOrderByIdDesc(Long memberId);
+    List<Lift> findByMemberIdIn(Collection<Long> members);
 }

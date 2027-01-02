@@ -25,7 +25,7 @@ public class PayrollController {
     private final Access access;
     private final Clock clock;
 
-    public record Statement(long id, String name, long sales, PayRun paid) {}
+    public record Statement(long id, String name, long sales, PayRun paid, int commissionRate) {}
     public record Approval(@NotNull YearMonth period, @Min(0) @Max(10000000) int basePay,
                           @Min(0) @Max(100) int rate, @NotNull @PositiveOrZero Long expectedSales) {}
 
@@ -44,7 +44,7 @@ public class PayrollController {
             .collect(Collectors.groupingBy(Payment::getCoachId, Collectors.summingLong(Payment::getAmount)));
         var paid = runs.findByPeriod(period.toString()).stream().collect(Collectors.toMap(PayRun::getTrainerId,p->p));
         return users.findByRoleOrderByName(Role.TRAINER).stream().map(t ->
-            new Statement(t.getId(),t.getName(),Math.max(0L,sales.getOrDefault(t.getId(),0L)),paid.get(t.getId()))).toList();
+            new Statement(t.getId(),t.getName(),Math.max(0L,sales.getOrDefault(t.getId(),0L)),paid.get(t.getId()), t.getCommissionRate())).toList();
     }
 
     private void check(YearMonth period) {

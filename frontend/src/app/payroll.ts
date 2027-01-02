@@ -17,6 +17,7 @@ interface Pay {
   name: string;
   sales: number;
   paid: Slip | null;
+  commissionRate: number;
   base: number;
   rate: number;
 }
@@ -145,7 +146,8 @@ export class Payroll {
     this.busy.set(true);
     try {
       const data = await this.api.get<Pay[]>('/payroll?period=' + period);
-      if (period === this.period()) this.people.set(data.map((x) => ({ ...x, rate: 0, base: 0 })));
+      if (period === this.period())
+        this.people.set(data.map((x) => ({ ...x, rate: x.commissionRate, base: 0 })));
     } finally {
       this.busy.set(false);
     }
