@@ -32,6 +32,8 @@ Use **Pricing** to publish or retire plans. New installations start with the fly
 4. Repeat on the intended database during maintenance. Return the variable to false and recreate the backend. Check for schema validation errors and compare the counts before reopening writes.
 5. On failure, keep writes stopped, preserve the failed database, restore the backup into a separate database and point the previous app release at that restored copy. Verify the original data before reopening access.
 
+The Compose `backup` service also writes a checked dump to `BACKUP_DIR` once a day and removes dumps older than `BACKUP_KEEP_DAYS`. These stay on the same host, so copy them elsewhere. `docker compose ps` shows it unhealthy when no recent dump exists.
+
 The backup helper uses a private file, checks the archive directory with pg_restore and writes a checksum. Schedule it on the host, copy archives to encrypted off-host storage, monitor failures and practise restores. An archive listing alone does not verify a restore.
 
 ## Optional online renewals

@@ -50,6 +50,10 @@ Configure a [WhatsApp utility message template](https://www.postman.com/meta/wha
 
 A scheduled job checks hourly between 10 am and 5 pm Jaipur time. Only active opted-in members expiring in three days qualify. A unique member and expiry claim is written before submission. If the response is ambiguous, review **Follow-ups → WhatsApp automation**. PENDING or CHECK require provider reconciliation before manual outreach. ACCEPTED means the provider acknowledged submission. The job does not automatically retry. Test opt-in, phone change, opt-out and repeated scheduled runs. All other WhatsApp buttons open drafts.
 
+### Sign-in by code
+
+Set TSZ_OTP_TEMPLATE to an approved WhatsApp authentication template with a copy-code button, alongside the WhatsApp settings above. Members and trainers can then sign in with a six-digit code. Owners and accounts still on a temporary password must use a password. Codes last five minutes and five guesses, with one a minute and five a day per number. Test with a real number before announcing it.
+
 ### Terminal gateway
 
 Pair a trusted gateway from **Club settings** over HTTPS. Transfer the one-time key through a private channel. Select a member and issue a badge reference. Bind that reference to the local card or hardware record. The gym or its installer must provide an adapter for the specific reader. TSZ does not capture or match fingerprints or faces.

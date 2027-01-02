@@ -63,7 +63,7 @@ public class SecurityConfig {
             .csrf(c -> c.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
-                .requestMatchers("/api/public/**", "/api/auth/login", "/error").permitAll()
+                .requestMatchers("/api/public/**", "/api/auth/login", "/api/auth/otp/**", "/api/auth/otp", "/error").permitAll()
                 .requestMatchers("/api/auth/password", "/api/me").authenticated()
                 .requestMatchers("/api/**").hasAnyRole("ADMIN", "TRAINER", "MEMBER")
                 .anyRequest().denyAll())

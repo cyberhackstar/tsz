@@ -11,9 +11,10 @@ export JWT_SECRET="$(openssl rand -hex 48)" DB_PASSWORD="$(openssl rand -hex 20)
 export BASELINE_EXISTING_TSZ=false SELF_CHECK_IN=false TSZ_WA_ENABLED=false
 export TSZ_AI_KEY='' TSZ_WA_TOKEN='' RAZORPAY_KEY_ID='' RAZORPAY_KEY_SECRET='' RAZORPAY_WEBHOOK_SECRET=''
 scratch=$(mktemp -d)
+export BACKUP_DIR="$scratch/daily"
 cleanup() {
   docker compose down -v --remove-orphans
-  rm -rf "$scratch"
+  sudo rm -rf "$scratch"
 }
 trap cleanup EXIT
 docker compose up -d --build
@@ -26,6 +27,7 @@ for attempt in {1..90}; do
 done
 docker compose exec -T web nginx -t
 node ops/staging-smoke.mjs
+docker compose exec -T backup sh -c 'for i in $(seq 30); do ls /backups/daily-*.dump >/dev/null 2>&1 && exit 0; sleep 2; done; exit 1'
 ./ops/backup.sh "$scratch"
 sha256sum --check "$scratch"/*.sha256
 docker compose exec -T db createdb -U sweatzone restored

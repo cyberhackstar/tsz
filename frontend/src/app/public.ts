@@ -36,15 +36,38 @@ input{background:#100e0b96;border-color:#fbf0ca45;padding:13px}
         inputmode="numeric"
         autocomplete="username"
     /></label>
-    <label
-      >Password<input
-        name="password"
-        type="password"
-        [(ngModel)]="password"
-        required
-        autocomplete="current-password"
-    /></label>
-    <button class="btn" [disabled]="f.invalid || busy()">Sign in</button>
+    @if (!byCode()) {
+      <label
+        >Password<input
+          name="password"
+          type="password"
+          [(ngModel)]="password"
+          required
+          autocomplete="current-password"
+      /></label>
+    } @else if (sent()) {
+      <p class="mute" role="status">
+        If this number can use a code, it is on its way on WhatsApp.
+      </p>
+      <label
+        >6-digit code<input
+          name="code"
+          [(ngModel)]="code"
+          required
+          pattern="[0-9]{6}"
+          maxlength="6"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+      /></label>
+    }
+    <button class="btn" [disabled]="f.invalid || busy()">
+      {{ byCode() && !sent() ? 'Send code' : 'Sign in' }}
+    </button>
+    @if (otp()) {
+      <button type="button" class="btn ghost" (click)="switchMethod()">
+        {{ byCode() ? 'Use password instead' : 'Sign in with a WhatsApp code' }}
+      </button>
+    }
     <p class="mute">Forgot your password? Ask the front desk to reset it.</p>
   </form>`,
   styles: AUTH_STYLE,
@@ -55,18 +78,41 @@ export class Login {
   phone = '';
   password = '';
   busy = signal(false);
+  code = '';
+  otp = signal(false);
+  byCode = signal(false);
+  sent = signal(false);
+  constructor() {
+    this.api.get<{ enabled: boolean }>('/auth/otp').then(
+      (r) => this.otp.set(r.enabled),
+      () => {},
+    );
+  }
+  switchMethod() {
+    this.byCode.update((v) => !v);
+    this.sent.set(false);
+    this.password = this.code = '';
+  }
   async submit() {
     this.busy.set(true);
     try {
+      if (this.byCode() && !this.sent()) {
+        await this.api.post('/auth/otp/request', { phone: this.phone });
+        this.sent.set(true);
+        return;
+      }
+      const [url, secret] = this.byCode()
+        ? ['/auth/otp/verify', { code: this.code }]
+        : ['/auth/login', { password: this.password }];
       this.api.start(
-        await this.api.post<{ token: string; user: User }>('/auth/login', {
+        await this.api.post<{ token: string; user: User }>(url as string, {
           phone: this.phone,
-          password: this.password,
+          ...(secret as object),
         }),
         this.next,
       );
     } catch {
-      this.password = '';
+      this.password = this.code = '';
     } finally {
       this.busy.set(false);
     }
