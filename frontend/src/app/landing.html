@@ -126,6 +126,20 @@
         </button>
       </div>
     }
+    <!-- Temporary pictures cut from the club flyer. Replace images/flyer/ with real club photos. -->
+    <ul class="activities" aria-label="Activities at the club">
+      @for (a of activities; track a[0]) {
+        <li>
+          <img
+            [src]="'images/flyer/' + a[0] + '.webp'"
+            alt=""
+            width="224"
+            height="224"
+            loading="lazy"
+          />{{ a[1] }}
+        </li>
+      }
+    </ul>
   </section>
   <section id="schedule" class="schedule">
     <div class="wrap block">
@@ -263,6 +277,13 @@
             rel="noopener"
             ><svg lucideMessageCircle size="18" /> Chat on WhatsApp</a
           >
+          <a
+            href="https://www.instagram.com/sweatzonegym_"
+            class="directions"
+            target="_blank"
+            rel="noopener"
+            >Follow on Instagram <svg lucideArrowUpRight size="16"
+          /></a>
         }
       </div>
       @if (sent()) {
