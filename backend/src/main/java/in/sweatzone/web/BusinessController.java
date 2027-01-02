@@ -34,7 +34,7 @@ public class BusinessController {
                           long expiring, long opportunity, List<Funnel> channels) {}
     public record Funnel(String channel, int enquiries, long enrolled, long paid, long collected) {}
     public record Task(long branchId, String audience, long id, String name, String phone, String reason,
-                       LocalDate due, long value, Contact last) {}
+                       LocalDate due, long value, Contact last, boolean whatsApp) {}
     public record Overview(LocalDate today, List<Summary> locations, List<Task> tasks) {}
 
     @GetMapping
@@ -70,7 +70,7 @@ public class BusinessController {
             long active=0, expiring=0, opportunity=0;
             for (var m:members) {
                 if (m.getBranchId()!=id) continue;
-                if(m.paused(today)) continue;
+                if(m.paused(today) || (m.getValidFrom()!=null && today.isBefore(m.getValidFrom()))) continue;
                 var expiry = m.getValidUntil();
                 var seen = lastSeen.getOrDefault(m.getId(),m.getJoinedOn());
                 int value = latest.getOrDefault(m.getId(),0);
@@ -98,7 +98,7 @@ public class BusinessController {
                     } else continue;
                 }
                 if (contact!=null && !contact.getLoggedAt().toLocalDate().isBefore(due)) due=contact.getFollowUp();
-                tasks.add(new Task(id,"MEMBER",m.getId(),m.getName(),m.getPhone(),reason,due,value,contact));
+                tasks.add(new Task(id,"MEMBER",m.getId(),m.getName(),m.getPhone(),reason,due,value,contact,m.isReminders()));
             }
             dashboard.add(new Summary(loc,
                 period.stream().filter(p->p.getBranchId()==id).mapToLong(Payment::getAmount).sum(),
@@ -110,7 +110,7 @@ public class BusinessController {
             tasks.add(new Task(l.getBranchId(),"LEAD",l.getId(),l.getName(),l.getPhone(),
                 "TOUR".equals(l.getStatus()) ? "Club tour" : "Enquiry",
                 Objects.requireNonNullElse(l.getFollowUp(),Objects.requireNonNullElse(l.getCreatedOn(),today)),
-                0,last.get("LEAD"+l.getId())));
+                0,last.get("LEAD"+l.getId()),true));
         }
         tasks.sort(Comparator.comparing(Task::due).thenComparing(Task::name));
         return new Overview(today,dashboard,tasks);

@@ -34,9 +34,8 @@ const DAYS = [
     }
     @if (draft() && match()) {
       <p class="panel">
-        <b class="gold">{{ match() }}</b
-        ><br />Review the selected template with the member before saving. Nothing has been
-        published.
+        <b class="gold">{{ match() }}</b><br />Review the selected template with the member before
+        saving. Nothing has been published.
       </p>
     }
     @if (draft(); as p) {
@@ -157,7 +156,19 @@ const DAYS = [
               <div>
                 <h3 class="gold">{{ g.day }}</h3>
                 @if (type() === 'DIET') {
-                  <p class="mute">{{ g.kcal }} kcal, {{ g.protein }} g protein</p>
+                  @if (g.hasEnergy || g.hasProtein) {
+                    <p class="mute">
+                      Entered values ·
+                      @if (g.hasEnergy) {
+                        {{ g.kcal }} kcal
+                      }
+                      @if (g.hasProtein) {
+                        · {{ g.protein }} g protein
+                      }
+                    </p>
+                  } @else {
+                    <p class="mute">{{ g.items.length }} meal ideas · Portions to review</p>
+                  }
                 }
                 <ul class="list">
                   @for (i of g.items; track $index) {
@@ -165,6 +176,22 @@ const DAYS = [
                       <span
                         ><b>{{ i.name }}</b
                         ><br /><span class="mute">{{ i.slot }}</span>
+                        @if (type() === 'DIET') {
+                          @if (i.kcal != null) {
+                            <small> · {{ i.kcal }} kcal</small>
+                          }
+                          @if (i.protein != null) {
+                            <small> · {{ i.protein }} g protein</small>
+                          }
+                          @if (i.kcal != null && g.kcal > 0) {
+                            <progress
+                              [attr.aria-label]="i.name + ' share of entered calories'"
+                              style="margin:8px 0 3px"
+                              [value]="i.kcal"
+                              [max]="g.kcal"
+                            ></progress>
+                          }
+                        }
                         @if (i.note) {
                           <br /><small>{{ i.note }}</small>
                         }
@@ -239,6 +266,7 @@ export class Plans implements OnDestroy {
           ['quantity', 'Quantity', 'text'],
           ['kcal', 'Calories', 'number'],
           ['protein', 'Protein (g)', 'number'],
+          ['note', 'Serving notes', 'text'],
         ]
       : [
           ['slot', 'Muscle group', 'text'],
@@ -351,6 +379,8 @@ export class Plans implements OnDestroy {
       return {
         day,
         items,
+        hasEnergy: items.some((i) => i.kcal != null),
+        hasProtein: items.some((i) => i.protein != null),
         kcal: items.reduce((a, i) => a + (i.kcal ?? 0), 0),
         protein: items.reduce((a, i) => a + (i.protein ?? 0), 0),
       };

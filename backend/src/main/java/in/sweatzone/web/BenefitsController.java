@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class BenefitsController {
     private final Alerts alerts;
     private final Access access;
+    private final in.sweatzone.billing.MembershipHistory dateHistory;
     private final Clock clock;
     private final UserRepo users;
     private final BenefitRulesRepo rules;
@@ -135,7 +136,7 @@ public class BenefitsController {
         if (member.getPhone().equals(lead.getPhone())) throw bad("Self-referrals are not eligible");
         if (member.getValidUntil()==null || member.getValidUntil().isBefore(today))
             throw bad("Renew the referring membership first");
-        member.setValidUntil(member.getValidUntil().plusDays(lead.getRewardDays()));
+        dateHistory.changeEnd(member,member.getValidUntil().plusDays(lead.getRewardDays()),"Referral reward");
         lead.setRewardedOn(today);
         lead.setRewardExpiry(member.getValidUntil());
         alerts.send(member.getId(),"Referral reward added",lead.getRewardDays()+" extra days. Membership valid through "+member.getValidUntil()+".","benefits");
@@ -165,7 +166,7 @@ public class BenefitsController {
         var today=LocalDate.now(clock);
         var start=p.getStartsOn();
         var end=p.getEndsOn();
-        if(start.isBefore(today) || end.isBefore(start) || m.getValidUntil()==null || end.isAfter(m.getValidUntil())
+        if(start.isBefore(today) || (m.getValidFrom()!=null && start.isBefore(m.getValidFrom())) || end.isBefore(start) || m.getValidUntil()==null || end.isAfter(m.getValidUntil())
                 || !m.isActive()) throw bad("Choose dates from today through the current membership expiry");
         if(m.getPauseThrough()!=null && !m.getPauseThrough().isBefore(today))
             throw bad("An approved pause is still open");
@@ -202,7 +203,7 @@ public class BenefitsController {
             m.setPauseFrom(item.getStartsOn());
             m.setPauseThrough(item.getEndsOn());
             item.setCreditedDays(Math.toIntExact(item.length()));
-            m.setValidUntil(m.getValidUntil().plusDays(item.getCreditedDays()));
+            dateHistory.changeEnd(m,m.getValidUntil().plusDays(item.getCreditedDays()),"Pause approved");
             passes.deleteById(m.getId());
         }
         item.setState(form.state());
@@ -227,7 +228,7 @@ public class BenefitsController {
             throw bad("A reservation relies on the extra days. Reschedule it before resuming.");
         m.setPauseFrom(null);
         m.setPauseThrough(null);
-        m.setValidUntil(revised);
+        dateHistory.changeEnd(m,revised,"Pause ended");
         item.setCreditedDays(used);
         item.setState("RESUMED");
         alerts.send(m.getId(),"Membership resumed","New expiry · "+revised,"benefits");

@@ -38,7 +38,7 @@ public class DeskController {
             @NotBlank @Pattern(regexp = "[6-9][0-9]{9}", message = "Enter a 10-digit mobile number") String phone,
             @Size(max = 100) String goal, LocalDate visitDate,
             @Pattern(regexp = "Morning|Afternoon|Evening|Any time") String preference, Long branchId,
-            @Pattern(regexp="[a-zA-Z0-9 _.-]{1,60}") String source, @Size(max=36) String invite) {}
+            @Pattern(regexp="[a-zA-Z0-9 _.-]{1,60}") String source, @Size(max=36) String invite, @Valid Intake intake) {}
     public record LeadStatus(@Pattern(regexp = "NEW|CONTACTED|TOUR|JOINED|CLOSED") @NotNull String status, LocalDate followUp, @Size(max=500) String notes) {}
     public record Note(@NotBlank @Size(max = 120) String title, @NotBlank @Size(max = 1000) String body) {}
     public record Day(LocalDate date, long visits) {}
@@ -53,6 +53,7 @@ public class DeskController {
             throw bad("Choose today or a future date");
         }
         var lead = new Lead();
+        if(form.intake()!=null) form.intake().capture(lead);
         lead.setVisitDate(form.visitDate());
         lead.setBranchId(locations.check(form.branchId()));
         if(form.source()!=null && !form.source().isBlank() && !"Member invite".equalsIgnoreCase(form.source().trim()))
@@ -93,16 +94,17 @@ public class DeskController {
         return leads.save(lead);
     }
 
-    public record Enrol(Long trainerId) {}
+    public record Enrol(Long trainerId, @Valid Intake intake) {}
 
     @PostMapping("/leads/{id}/enrol")
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
-    public PeopleController.Created enrol(@PathVariable Long id, @RequestBody Enrol form) {
+    public PeopleController.Created enrol(@PathVariable Long id, @Valid @RequestBody Enrol form) {
         var lead = leads.lockById(id).orElseThrow(() -> notFound());
         if (lead.getMemberId() != null) throw bad("Already enrolled");
         var created = people.addMember(new PeopleController.Person(lead.getName(), lead.getPhone(),
-            form.trainerId(), lead.getGoal(), null, true, lead.getBranchId()));
+            form.trainerId(), lead.getGoal(), null, true, lead.getBranchId(),
+            form.intake()==null ? Intake.from(lead) : form.intake()));
         lead.setMemberId(created.user().id());
         lead.setStatus("JOINED");
         lead.setFollowUp(null);
@@ -135,6 +137,7 @@ public class DeskController {
     public Dashboard dashboard() {
         var today = LocalDate.now(clock);
         var members = users.findByRoleOrderByName(Role.MEMBER).stream().filter(User::isActive).toList();
+        long scheduled = members.stream().filter(m->m.getValidFrom()!=null && m.getValidFrom().isAfter(today)).count();
         long paused = members.stream().filter(m->m.paused(today)).count();
         long active = members.stream().filter(m -> m.canAttend(today)).count();
         long soon = members.stream().filter(m -> m.canAttend(today)
@@ -149,7 +152,7 @@ public class DeskController {
                 allPayments.stream().filter(p -> YearMonth.from(p.getPaidOn()).equals(m)).mapToLong(Payment::getAmount).sum(),
                 allExpenses.stream().filter(e -> YearMonth.from(e.getSpentOn()).equals(m)).mapToLong(Expense::getAmount).sum()))
             .toList();
-        return new Dashboard(active, soon, members.size() - active - paused,
+        return new Dashboard(active, soon, members.size() - active - paused - scheduled,
             leads.countByStatus("NEW"),
             week.get(6).visits(), week, months, paused, pauses.countByStateAndStartsOnGreaterThanEqual("PENDING",today),leads.awaitingReward());
     }

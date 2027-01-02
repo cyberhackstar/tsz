@@ -373,6 +373,49 @@
               </select></label
             >
           </div>
+          <details class="visit-preferences">
+            <summary style="cursor: pointer; color: var(--gold)">
+              Plan my first week · optional
+            </summary>
+            <p class="fine">
+              When you join, we can prepare an editable workout and meal chart. Choose a coach
+              review if you are under 18 or have allergies, injuries or medical needs.
+            </p>
+            <label
+              >Email address<input
+                name="contactEmail"
+                type="email"
+                maxlength="254"
+                autocomplete="email"
+            /></label>
+            <label
+              >Food preference<select name="food">
+                <option value="VEGETARIAN">Vegetarian</option>
+                <option value="VEGAN">Vegan</option>
+                <option value="MIXED">Mixed</option>
+              </select></label
+            >
+            <label
+              >Training experience<select name="experience">
+                <option value="NEW">New</option>
+                <option value="REGULAR">Regular</option>
+              </select></label
+            >
+            <label
+              >Days per week<select name="days">
+                <option>2</option>
+                <option selected>3</option>
+                <option>4</option>
+              </select></label
+            >
+            <label
+              >When I join<select name="starter">
+                <option value="LATER">Choose later</option>
+                <option value="REVIEW">I want a coach review</option>
+                <option value="AUTO">I’m 18+ and general suggestions suit me</option>
+              </select></label
+            >
+          </details>
           <p class="fine">We’ll use your number to discuss your visit and confirm availability.</p>
           @if (failed()) {
             <p class="bad" role="alert">

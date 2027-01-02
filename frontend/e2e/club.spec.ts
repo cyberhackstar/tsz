@@ -621,3 +621,92 @@ test('A guided workout resumes across reloads and reaches the coach and owner fo
   await page.locator('main').getByRole('link', { name: 'My plan' }).click();
   await expect(page.getByText('52.5 kg', { exact: true })).toBeVisible();
 });
+
+test('Owner delegates, checks trainer history and downloads a private expiry report on mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, owner);
+  await page.goto('/app/trainers');
+  for (const name of [/Edit dates/, /Offline payments/]) {
+    const grant = page.getByRole('switch', { name }).first();
+    await expect(grant).toHaveAttribute('aria-checked', 'false');
+    page.once('dialog', (d) => d.accept());
+    await grant.click();
+    await expect(grant).toHaveAttribute('aria-checked', 'true');
+  }
+  await page.goto('/app/members');
+  await page.getByRole('button', { name: 'Add member' }).click();
+  await page.locator('input[name="name"]').fill('Membership Tester');
+  await page.locator('input[name="phone"]').fill('9888812889');
+  await page.locator('select[name="trainerId"]').selectOption({ label: 'Coach Vikram' });
+  await page.locator('input[name="goal"]').fill('=SUM(4,5)');
+  await page.getByLabel('Contact email').fill('example@example.test');
+  await page.getByLabel('Email reminders').check();
+  await page.getByLabel('Starting plans').selectOption('AUTO');
+  await page.getByLabel('Food preference').selectOption('VEGAN');
+  await page.getByLabel('Training experience').selectOption('NEW');
+  await page.getByLabel(/The member is 18/).check();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByText(/Membership Tester can sign in/)).toBeVisible();
+  await page.evaluate(() => sessionStorage.clear());
+  await signIn(page, trainer);
+  await page.goto('/app/members');
+  await page.getByRole('link', { name: 'Membership Tester' }).click();
+  await page.getByRole('button', { name: 'Offline payment' }).click();
+  await page.locator('select[name="mode"]').selectOption('Cash');
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Record payment' }).click();
+  await expect(page.getByText('Print or save PDF')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View receipt' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'overview', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit dates' }).click();
+  const end = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+  await page.getByLabel('Membership end').fill(end);
+  await page.getByLabel('Reason for change').fill('Match register entry');
+  await page.getByRole('button', { name: 'Save dates' }).click();
+  await expect(page.getByText('Membership dates updated.')).toBeVisible();
+  await page.getByRole('button', { name: 'diet', exact: true }).click();
+  await expect(page.getByText(/Plant-based · a sample day/)).toBeVisible();
+  await expect(page.getByText(/Tofu or rajma/)).toBeVisible();
+  await page.evaluate(() => sessionStorage.clear());
+  await signIn(page, owner);
+  await page.goto('/app/renewals');
+  await page.getByRole('button', { name: /Due within 7 days/ }).click();
+  await page.getByLabel('Find a member').fill('9888812889');
+  await expect(page.getByRole('link', { name: 'Membership Tester' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Email draft' })).toHaveAttribute('href', /^mailto:/);
+  await expect(page.getByRole('button', { name: /^Email ·/ })).toBeDisabled();
+  await page.getByText('Choose CSV columns').click();
+  await page.getByLabel('Goal', { exact: true }).check();
+  await page.getByLabel('Mobile', { exact: true }).uncheck();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Download CSV/ }).click();
+  const file = await downloading;
+  const data = (await import('node:fs/promises')).readFile;
+  const csv = await data(await file.path(), 'utf8');
+  expect(csv).toContain('Membership Tester');
+  expect(csv).toContain("'=SUM(4,5)");
+  expect(csv).not.toContain('9888812889');
+  expect(csv).not.toContain('Aarav Sharma');
+  await page.getByRole('button', { name: /In-app reminder/ }).click();
+  await page.getByRole('button', { name: /Post reminders/ }).click();
+  await expect(page.getByText(/1 posted/)).toBeVisible();
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  await page.getByRole('button', { name: 'Activity', exact: true }).click();
+  const item = page.locator('section.event').filter({ hasText: 'Match register entry' });
+  await expect(item).toContainText('Coach Vikram');
+  await expect(item).toContainText(end);
+  await page.goto('/app/trainers');
+  for (const name of [/Edit dates/, /Offline payments/]) {
+    const grant = page.getByRole('switch', { name }).first();
+    page.once('dialog', (d) => d.accept());
+    await grant.click();
+    await expect(grant).toHaveAttribute('aria-checked', 'false');
+  }
+});

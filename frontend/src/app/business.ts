@@ -29,6 +29,7 @@ interface Contact {
 interface Task {
   branchId: number;
   audience: 'LEAD' | 'MEMBER';
+  whatsApp: boolean;
   id: number;
   name: string;
   phone: string;

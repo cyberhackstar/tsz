@@ -41,6 +41,12 @@ export const routes: Routes = [
         canActivate: [signedIn],
         loadComponent: () => pages().then((p) => p.People),
       },
+      {
+        path: 'renewals',
+        data: owner,
+        canActivate: [signedIn],
+        loadComponent: () => import('./renewals').then((m) => m.Renewals),
+      },
       { path: 'members/:id', data: staff, canActivate: [signedIn], loadComponent: member },
       {
         path: 'me/:tab',

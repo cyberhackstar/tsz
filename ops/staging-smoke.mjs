@@ -145,3 +145,26 @@ await send(members[0],extra+'?revision='+timed.revision,null,'DELETE');
 assert.equal((await send(members[0],'workouts')).active,null);
 console.log('Concurrent workout starts, saves, completions and reviews produced one lift and one review.');
 console.log('Production containers passed the exercise with synthetic club records.');
+
+// Retain the referral account's pause and expiry. Exercise a concurrent update on the other account.
+const target=(await send(owner,'members')).find(m=>m.phone==='9999999984');
+const accessPath='membership-desk/trainers/'+coach.user.id;
+const datesPath='membership-desk/members/'+target.id;
+const dates={revision:target.membershipRevision,start:today,end:new Date(Date.parse(target.validUntil)+86400000).toISOString().slice(0,10),reason:'Update the register'};
+await send(trainer,datesPath,dates,'PUT',[403]);
+await send(owner,accessPath,{revision:0,editDates:true,takePayments:false},'PUT');
+const updated=await parallel(trainer,datesPath,dates);
+assert.equal(updated.validUntil,dates.end);
+await send(owner,accessPath,{revision:1,editDates:false,takePayments:false},'PUT');
+await send(trainer,datesPath,dates,'PUT',[403]);
+const timeline=await send(owner,'membership-desk/history?target='+target.id);
+assert.equal(timeline.rows[0].actorName,'CI Coach');
+assert.equal(timeline.rows[0].beforeEnd,target.validUntil);
+const notice={channel:'IN_APP',recipients:[{memberId:target.id,expiry:dates.end}]};
+const posted=await Promise.all([0,1].map(()=>send(owner,'renewal-notices',notice)));
+assert.equal(posted.reduce((sum,n)=>sum+n.accepted,0),1);
+const profile='members/'+target.id;
+const intake={foodChoice:'VEGAN',experience:'NEW',starterDays:3,starterState:'AUTO'};
+await Promise.all([0,1].map(()=>send(members[1],profile+'/intake',intake,'PUT')));
+assert.equal((await send(trainer,profile+'/plans')).length,2);
+console.log('Verified trainer access, membership history, renewal deduplication and starter plans.');

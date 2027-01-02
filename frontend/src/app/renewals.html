@@ -1,0 +1,328 @@
+<div class="head">
+  <div>
+    <span class="kicker">Memberships &nbsp; / &nbsp; Owner</span>
+    <h1>Renewal desk</h1>
+  </div>
+  <button class="btn ghost small" (click)="refresh()" [disabled]="busy() || sending()">
+    Refresh
+  </button>
+</div>
+@if (ready()) {
+  <div class="collection">
+    @for (
+      card of [
+        { text: 'All members', mode: 'Everyone', n: count() },
+        { text: 'Due within 7 days', mode: 'Within 7 days', n: soon() },
+        { text: 'Expired', mode: 'Expired', n: lapsed() },
+        { text: 'No dates', mode: 'No dates', n: missing() },
+      ];
+      track card.mode
+    ) {
+      <button
+        [class.picked]="tab() === 'Directory' && criteria().mode === card.mode"
+        (click)="preset(card.mode); switchTab('Directory')"
+      >
+        <span>{{ card.text }}</span><b class="num">{{ card.n }}</b>
+      </button>
+    }
+  </div>
+  <div class="tabs">
+    @for (mode of modes; track mode) {
+      <button [class.on]="tab() === mode" (click)="switchTab(mode)">{{ mode }}</button>
+    }
+  </div>
+  @if (tab() === 'Directory') {
+    @let f = criteria();
+    <div class="panel">
+      <div class="filters">
+        <label
+          >Find a member<input
+            type="search"
+            placeholder="Name, mobile, email or goal"
+            [ngModel]="f.query"
+            (ngModelChange)="change({ query: $event })"
+        /></label>
+        <label
+          >Membership status<select [ngModel]="f.mode" (ngModelChange)="change({ mode: $event })">
+            @for (op of filters; track op) {
+              <option>{{ op }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Assigned trainer<select
+            [ngModel]="f.trainer"
+            (ngModelChange)="change({ trainer: $event })"
+          >
+            <option [ngValue]="0">All trainers</option>
+            <option [ngValue]="-1">Unassigned</option>
+            @for (t of trainers(); track t.id) {
+              <option [ngValue]="t.id">{{ t.name }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Gym branch<select [ngModel]="f.branch" (ngModelChange)="change({ branch: $event })">
+            <option [ngValue]="0">All branches</option>
+            @for (b of branches(); track b.id) {
+              <option [ngValue]="b.id">{{ b.name }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Expires from<input
+            type="date"
+            [ngModel]="f.from"
+            (ngModelChange)="change({ from: $event })"
+        /></label>
+        <label
+          >Expires through<input
+            type="date"
+            [ngModel]="f.through"
+            (ngModelChange)="change({ through: $event })"
+        /></label>
+      </div>
+      @if (f.from && f.through && f.through < f.from) {
+        <p class="bad">The end of the range must be on or after the start.</p>
+      }
+      <div class="between actions">
+        <b aria-live="polite"
+          >{{ matched().length }} matches ·
+          {{ chosen().size ? chosen().size + ' selected' : 'All matches in scope' }}</b
+        >
+        <button class="link" (click)="change(empty)">Reset filters</button>
+      </div>
+      <details>
+        <summary>Choose CSV columns</summary>
+        <div class="row actions">
+          @for (c of columns; track c.label) {
+            <label class="check"><input type="checkbox" [(ngModel)]="c.on" />{{ c.label }}</label>
+          }
+        </div>
+        <small
+          >Keep downloaded contact details private. Opt-in columns help check who can receive
+          reminders.</small
+        >
+      </details>
+      <div class="row actions">
+        <button class="btn" [disabled]="!scope().length" (click)="download()">
+          Download CSV · {{ scope().length }}
+        </button>
+        <button
+          class="btn ghost"
+          [disabled]="sending() || eligible().length === 0 || eligible().length > 50"
+          (click)="prepare('IN_APP')"
+        >
+          In-app reminder · {{ eligible().length }}
+        </button>
+        <button
+          class="btn ghost"
+          [disabled]="sending() || !emailEnabled() || !mailList().length || mailList().length > 50"
+          (click)="prepare('EMAIL')"
+        >
+          Email · {{ mailList().length }}
+        </button>
+      </div>
+      <small class="mute"
+        >Preview up to 50 recipients at a time. External drafts open individually for opted-in
+        members.
+        @if (!emailEnabled()) {
+          Connect an SMTP sender for bulk email.
+        }
+      </small>
+      @if (result()) {
+        <p role="status" class="gold">{{ result() }}</p>
+      }
+      @if (preview(); as p) {
+        <section class="review">
+          <h2>{{ p.channel === 'EMAIL' ? 'Email' : 'In-app' }} preview</h2>
+          <p>
+            {{ p.people.length }} recipients · {{ p.excluded }} excluded. Each member sees only
+            their own expiry date.
+          </p>
+          <p>{{ body(p.people[0]) }}</p>
+          @if (p.channel === 'EMAIL') {
+            <p>To stop these emails, turn off renewal emails in your profile.</p>
+          }
+          <ul class="list">
+            @for (m of p.people; track m.id) {
+              <li>
+                {{ m.name }} · {{ m.validUntil }}
+                @if (p.channel === 'EMAIL') {
+                  · {{ m.email }}
+                }
+              </li>
+            }
+          </ul>
+          <div class="row actions">
+            <button class="btn" (click)="submit()" [disabled]="sending()">
+              {{ p.channel === 'EMAIL' ? 'Queue emails' : 'Post reminders' }} ·
+              {{ p.people.length }}
+            </button>
+            <button class="btn ghost" (click)="preview.set(null)" [disabled]="sending()">
+              Cancel
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+    @if (matched().length) {
+      <div class="between actions">
+        <label class="check"
+          ><input
+            type="checkbox"
+            [checked]="chosen().size === matched().length"
+            [indeterminate]="!!chosen().size && chosen().size < matched().length"
+            (change)="chooseAll()"
+          />
+          Select all {{ matched().length }} matches</label
+        >
+        <span class="mute">Earliest expiry first</span>
+      </div>
+    }
+    <div class="panel ledger">
+      @for (m of displayed(); track m.id) {
+        <article>
+          <div class="person">
+            <input
+              type="checkbox"
+              [attr.aria-label]="'Select ' + m.name"
+              [checked]="chosen().has(m.id)"
+              (change)="choose(m.id)"
+            />
+            <div>
+              <a [routerLink]="['/app/members', m.id]"
+                ><b>{{ m.name }}</b></a
+              ><small>{{ m.phone }} · #{{ m.id }}</small>
+              @if (m.email) {
+                <small>{{ m.email }}</small>
+              }
+            </div>
+          </div>
+          <div>
+            <span>{{ trainer(m) }}</span><small>{{ branch(m) }}</small>
+            @if (m.starterState === 'REVIEW') {
+              <small class="gold">Review requested</small>
+            }
+          </div>
+          <div>
+            <span [class.gold]="due(m, 7)"
+              >{{ state(m) }}
+              @if (due(m, 30)) {
+                · {{ days(m.validUntil) === 0 ? 'Ends today' : days(m.validUntil) + ' days left' }}
+              }
+            </span>
+            <small>{{ m.validFrom || '—' }} → {{ m.validUntil || '—' }}</small>
+          </div>
+          <div class="row links">
+            @if (m.active && m.validUntil && (m.emailOptIn || m.smsOptIn || m.reminders)) {
+              @if (m.emailOptIn && m.email) {
+                <a class="link" [href]="draft(m, 'email')">Email draft</a>
+              }
+              @if (m.smsOptIn) {
+                <a class="link" [href]="draft(m, 'sms')">SMS</a>
+              }
+              @if (m.reminders) {
+                <a class="link" [href]="draft(m, 'wa')" target="_blank" rel="noopener noreferrer"
+                  >WhatsApp</a
+                >
+              }
+            } @else {
+              <small>No external drafts</small>
+            }
+          </div>
+        </article>
+      } @empty {
+        <p>No members match these filters.</p>
+      }
+    </div>
+    @if (matched().length > size) {
+      <div class="between">
+        <button
+          class="btn ghost small"
+          (click)="activePage.set(activePage() - 1)"
+          [disabled]="!activePage()"
+        >
+          Previous
+        </button>
+        <span>Page {{ activePage() + 1 }}</span>
+        <button
+          class="btn ghost small"
+          (click)="activePage.set(activePage() + 1)"
+          [disabled]="(activePage() + 1) * size >= matched().length"
+        >
+          Next
+        </button>
+      </div>
+    }
+  } @else if (tab() === 'Activity') {
+    <div class="panel">
+      <div class="between">
+        <h2>{{ target() ? names().get(target()) : 'Membership history' }}</h2>
+        @if (target()) {
+          <button class="link" (click)="target.set(0); events(0)">All activity</button>
+        }
+      </div>
+      @for (e of history(); track e.id) {
+        <section class="event">
+          <div class="between">
+            <b>{{ e.targetName }} · #{{ e.targetId }}</b>
+            <small>{{ e.changedAt.replace('T', ' ').slice(0, 16) }} IST</small>
+          </div>
+          <div class="gold">
+            {{ e.action }} · {{ e.actorName }} ({{ e.actorRole === 'ADMIN' ? 'OWNER' : e.actorRole
+            }}{{ e.actorId ? ' #' + e.actorId : '' }})
+          </div>
+          @if (e.action !== 'Trainer permissions') {
+            <div class="dates">
+              <span>Before &nbsp; {{ e.beforeStart || '—' }} → {{ e.beforeEnd || '—' }}</span>
+              <span>After &nbsp; {{ e.afterStart || '—' }} → {{ e.afterEnd || '—' }}</span>
+            </div>
+          }
+          <small
+            >{{ e.reason }}
+            @if (e.receiptId) {
+              · TSZ-{{ e.receiptId }}
+            }
+          </small>
+        </section>
+      } @empty {
+        <p>No changes recorded yet.</p>
+      }
+      <div class="between actions">
+        <button class="btn ghost small" (click)="events(page() - 1)" [disabled]="!page()">
+          Newer
+        </button>
+        <button class="btn ghost small" (click)="events(page() + 1)" [disabled]="!more()">
+          Older
+        </button>
+      </div>
+    </div>
+  } @else {
+    <div class="panel">
+      <h2>Recent reminders</h2>
+      <p class="mute">
+        Latest 50 requests. Posted means visible in the app. Accepted means the mail server accepted
+        the email. Check means verify the handoff before retrying. Skipped means the details or date
+        changed.
+      </p>
+      @for (n of channels(); track n.id) {
+        <section class="event">
+          <div class="between">
+            <b>{{ names().get(n.memberId) }} · {{ n.channel === 'IN_APP' ? 'In app' : 'Email' }}</b
+            ><span class="gold">{{ n.status }}</span>
+          </div>
+          <small
+            >{{ n.createdAt.slice(0, 16).replace('T', ' ') }} IST · Expiry {{ n.expiry }}</small
+          >
+        </section>
+      } @empty {
+        <p>No messages requested.</p>
+      }
+    </div>
+  }
+} @else {
+  <div class="panel" role="status">
+    {{ busy() ? 'Loading memberships…' : 'Could not load memberships. Use Refresh to retry.' }}
+  </div>
+}

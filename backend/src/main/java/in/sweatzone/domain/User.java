@@ -10,6 +10,18 @@ import lombok.*;
 @Getter
 @Setter
 public class User {
+    @Column(length=254) private String email;
+    @org.hibernate.annotations.ColumnDefault("false") private boolean emailOptIn;
+    @org.hibernate.annotations.ColumnDefault("false") private boolean smsOptIn;
+    @Column(length=32) private String foodChoice;
+    @Column(length=32) private String experience;
+    private Integer starterDays;
+    @Column(length=32) private String starterState;
+    private LocalDate validFrom;
+    @org.hibernate.annotations.ColumnDefault("0") private long membershipRevision;
+    @org.hibernate.annotations.ColumnDefault("false") private boolean editDates;
+    @org.hibernate.annotations.ColumnDefault("false") private boolean takePayments;
+    @org.hibernate.annotations.ColumnDefault("0") private long accessRevision;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -42,6 +54,6 @@ public class User {
     }
 
     public boolean canAttend(LocalDate date) {
-        return active && validUntil!=null && !validUntil.isBefore(date) && !paused(date);
+        return active && (validFrom==null || !date.isBefore(validFrom)) && validUntil!=null && !validUntil.isBefore(date) && !paused(date);
     }
 }

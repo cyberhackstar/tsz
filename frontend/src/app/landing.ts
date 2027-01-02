@@ -250,6 +250,17 @@ export class Landing {
     try {
       await this.api.post('/public/leads', {
         ...this.lead,
+        intake: {
+          email: String(values.get('contactEmail') || '').trim() || null,
+          starterState: values.get('starter'),
+          ...(values.get('starter') !== 'LATER'
+            ? {
+                foodChoice: values.get('food'),
+                experience: values.get('experience'),
+                starterDays: Number(values.get('days')),
+              }
+            : {}),
+        },
         invite: this.invite,
         branchId: this.branchId(),
         source: this.source(),

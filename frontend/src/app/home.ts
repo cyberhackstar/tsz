@@ -8,6 +8,7 @@ import {
 } from '@lucide/angular';
 import {
   Api,
+  upcoming,
   isPaused,
   daysLeft,
   today,
@@ -67,6 +68,7 @@ export class Home {
   pendingReviews = signal(0);
   ready = signal(false);
   failed = signal(false);
+  upcoming = upcoming;
   isPaused = isPaused;
   money = money;
   shortDate = shortDate;

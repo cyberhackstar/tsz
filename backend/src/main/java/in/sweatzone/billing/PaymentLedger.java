@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.*;
 @Service
 @RequiredArgsConstructor
 public class PaymentLedger {
+    private final MembershipHistory history;
+    private final MembershipChangeRepo changes;
     private final BookingRepo bookings;
     private final AppointmentRepo appointments;
     private final PaymentRepo payments;
@@ -18,7 +20,7 @@ public class PaymentLedger {
 
     /** The caller holds a write lock on the member until the receipt and validity commit together. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Payment record(User member, Long planId, String planName, int months, int rupees, String mode, String key) {
+    public Payment record(User member, Long planId, String planName, int months, int rupees, String mode, String key, LocalDate activation) {
         var existing = payments.findByRequestKey(key);
         if (existing.isPresent()) {
             var prior = existing.get();
@@ -27,8 +29,12 @@ public class PaymentLedger {
             return prior;
         }
         var today = LocalDate.now(clock);
-        var from = member.getValidUntil() != null && !member.getValidUntil().isBefore(today)
-            ? member.getValidUntil() : today;
+        var start=member.getValidFrom();
+        var end=member.getValidUntil();
+        boolean starting=end==null || end.isBefore(today);
+        var from=starting ? (activation==null ? today : activation) : end;
+        if (starting) member.setValidFrom(from);
+        if (from.plusMonths(months).getYear()>9999) throw bad("Review the current membership end date.");
         member.setValidUntil(from.plusMonths(months));
         var payment = new Payment();
         payment.setAddedDays((int) java.time.temporal.ChronoUnit.DAYS.between(from, member.getValidUntil()));
@@ -42,7 +48,10 @@ public class PaymentLedger {
         payment.setMembershipName(planName);
         payment.setPaidOn(today);
         payment.setValidUntil(member.getValidUntil());
-        return payments.save(payment);
+        var saved=payments.save(payment);
+        history.record(member,"Razorpay".equals(mode) ? "Online renewal" : "Offline payment",
+            planName+" · "+mode+" · ₹"+rupees,start,end,saved);
+        return saved;
     }
 
     /**
@@ -58,12 +67,21 @@ public class PaymentLedger {
         if (member.getPauseThrough() != null && !member.getPauseThrough().isBefore(today)) {
             throw bad("End or cancel the membership pause first");
         }
+        var start=member.getValidFrom();
+        var end=member.getValidUntil();
         if (original.getAddedDays() != null && member.getValidUntil() != null) {
-            var revised = member.getValidUntil().minusDays(original.getAddedDays());
-            var cutoff = revised.isBefore(today) ? today : revised.plusDays(1);
+            // Undo the actual period for the latest sale, including future activations.
+            // Preserve subsequent credits by falling back to the recorded day delta for older entries.
+            var latest=changes.findFirstByTargetIdOrderByIdDesc(member.getId())
+                .filter(change->original.getId().equals(change.getReceiptId()));
+            var revised=latest.isPresent()?latest.get().getBeforeEnd():end.minusDays(original.getAddedDays());
+            var cutoff = revised==null || revised.isBefore(today) ? today : revised.plusDays(1);
             if (bookings.existsByMemberIdAndDateAfter(member.getId(),cutoff.minusDays(1)) ||
                     appointments.existsByMemberIdAndStartsAtGreaterThanEqual(member.getId(),cutoff.atStartOfDay()))
                 throw bad("Check class and personal training reservations before shortening the membership");
+            if(latest.isPresent()) member.setValidFrom(latest.get().getBeforeStart());
+            else if(start!=null && revised.isBefore(start))
+                throw bad("Review membership dates before reversing these days.");
             member.setValidUntil(revised);
         }
         original.setRefunded(true);
@@ -80,6 +98,8 @@ public class PaymentLedger {
         entry.setAmount(-original.getAmount());
         entry.setPaidOn(today);
         entry.setValidUntil(member.getValidUntil());
-        return payments.save(entry);
+        var saved=payments.save(entry);
+        history.record(member,"Refund",reason,start,end,saved);
+        return saved;
     }
 }

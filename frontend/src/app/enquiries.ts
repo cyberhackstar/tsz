@@ -1,10 +1,11 @@
+import { IntakeFields, Preferences } from './intake';
 import { Branch } from './core';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api, Trainer, Toast, User, today, shortDate } from './core';
 
-interface Lead {
+interface Lead extends Preferences {
   branchId: number;
   source: string;
   id: number;
@@ -20,7 +21,7 @@ interface Lead {
   memberId: number | null;
 }
 @Component({
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, IntakeFields],
   template: `
     <div class="head">
       <h1>Enquiries</h1>
@@ -114,7 +115,14 @@ interface Lead {
                   }
                 </select></label
               >
-              <button class="btn" (click)="enrol(l, trainer.value)" [disabled]="busy()">
+            </div>
+            <tsz-intake #preferences [initial]="l" [enquiry]="true" />
+            <div>
+              <button
+                class="btn"
+                (click)="enrol(l, trainer.value, preferences)"
+                [disabled]="busy() || preferences.invalid()"
+              >
                 Create member
               </button>
             </div>
@@ -182,11 +190,14 @@ export class Enquiries {
       this.busy.set(false);
     }
   }
-  async enrol(l: Lead, trainer: string) {
+  async enrol(l: Lead, trainer: string, preferences: IntakeFields) {
     this.busy.set(true);
     try {
       this.created.set(
-        await this.api.post('/leads/' + l.id + '/enrol', { trainerId: Number(trainer) || null }),
+        await this.api.post('/leads/' + l.id + '/enrol', {
+          trainerId: Number(trainer) || null,
+          intake: preferences.value(),
+        }),
       );
       await this.load();
       window.scrollTo(0, 0);

@@ -7,5 +7,8 @@ import java.util.*;
 import org.springframework.data.jpa.repository.*;
 
 public interface MembershipRepo extends JpaRepository<Membership, Long> {
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select m from Membership m where m.id=?1")
+    Optional<Membership> lockById(Long id);
 
 }

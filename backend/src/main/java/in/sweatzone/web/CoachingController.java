@@ -57,7 +57,7 @@ public class CoachingController {
             .collect(Collectors.toMap(User::getId, User::getName));
         var visits = attendance.summary(today.minusDays(6)).stream()
             .collect(Collectors.toMap(AttendanceRepo.Summary::getMemberId, v -> v));
-        return team.stream().filter(m->m.isActive() && !m.paused(today)).map(m -> {
+        return team.stream().filter(m->m.isActive() && !m.paused(today) && (m.getValidFrom()==null || !m.getValidFrom().isAfter(today))).map(m -> {
             var v = visits.get(m.getId());
             return new Client(m.getId(), m.getName(), m.getValidUntil(), m.getGoal(),
                 v == null ? 0 : v.getVisits(), v == null ? null : v.getLatest(), names.get(m.getTrainerId()));

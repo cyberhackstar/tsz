@@ -50,3 +50,8 @@ workouts=$(docker compose exec -T db psql -XAt -U sweatzone -d restored -c "SELE
  WHERE w.feedback='Keep the same tempo.' AND w.volume_kg=180 AND s.reps=8 AND m.exercise='Goblet squat'")
 [[ "$workouts" == 1 ]]
 echo "Restored the reviewed workout, exercise snapshot and set."
+history_count=$(docker compose exec -T db psql -XAt -U sweatzone -d restored -c "SELECT count(*) FROM membership_changes c
+ JOIN renewal_notices n ON n.member_id=c.target_id AND n.expiry=c.after_end
+ WHERE c.actor_name='CI Coach' AND c.action='Dates adjusted' AND n.status='POSTED'")
+[[ "$history_count" == 1 ]]
+echo "Restored the trainer's date correction and corresponding renewal reminder."
