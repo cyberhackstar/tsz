@@ -15,7 +15,7 @@ public interface LeadRepo extends JpaRepository<Lead, Long> {
     @Query("""
         select count(l) from Lead l where l.referrerId is not null
           and l.rewardedOn is null and l.rewardDays>0
-          and exists (select p.id from Payment p where p.memberId=l.memberId and p.training=false and p.amount>0)
+          and exists (select p.id from Payment p where p.memberId=l.memberId and p.training=false and p.refunded=false and p.amount>0)
         """)
     long awaitingReward();
     List<Lead> findByCreatedOnBetween(LocalDate from, LocalDate to);

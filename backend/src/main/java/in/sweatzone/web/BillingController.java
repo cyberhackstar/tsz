@@ -31,6 +31,7 @@ public class BillingController {
 
     public record MembershipForm(@NotBlank @Size(max=65) String name, @Min(1) @Max(36) int months, @Min(0) int price, boolean active) {}
     public record PaymentForm(@NotNull Long membershipId, @NotBlank @Pattern(regexp = "UPI|Cash|Card") String mode, @NotNull UUID requestId) {}
+    public record RefundForm(@NotBlank @Size(max=200) String reason) {}
     public record ExpenseForm(@NotBlank @Size(max=160) String title, @Min(1) int amount, Long branchId) {}
 
     @GetMapping("/memberships")
@@ -80,6 +81,16 @@ public class BillingController {
             .orElseThrow(() -> bad("Choose an active membership"));
         return ledger.record(member,plan.getId(),plan.getName(),plan.getMonths(),plan.getPrice(),
             form.mode(),"desk_" + form.requestId());
+    }
+
+    @PostMapping("/payments/{id}/refund")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public Payment refund(@PathVariable long id, @Valid @RequestBody RefundForm form) {
+        var memberId = payments.memberOf(id).orElseThrow(() -> notFound());
+        // Lock before reading the receipt, so two refunds cannot both see it as unpaid.
+        var member = users.lockById(memberId).orElseThrow(() -> notFound());
+        return ledger.refund(member, payments.findById(id).orElseThrow(() -> notFound()), form.reason().trim());
     }
 
     @GetMapping("/expenses")

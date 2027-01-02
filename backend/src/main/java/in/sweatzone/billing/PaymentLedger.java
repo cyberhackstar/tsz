@@ -29,6 +29,7 @@ public class PaymentLedger {
             ? member.getValidUntil() : today;
         member.setValidUntil(from.plusMonths(months));
         var payment = new Payment();
+        payment.setAddedDays((int) java.time.temporal.ChronoUnit.DAYS.between(from, member.getValidUntil()));
         payment.setRequestKey(key);
         payment.setMemberId(member.getId());
         payment.setBranchId(member.getBranchId());
@@ -40,5 +41,38 @@ public class PaymentLedger {
         payment.setPaidOn(today);
         payment.setValidUntil(member.getValidUntil());
         return payments.save(payment);
+    }
+
+    /**
+     * Records a full refund as a negative entry dated today and takes back the days the receipt added.
+     * It moves no money. The caller holds the member lock.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Payment refund(User member, Payment original, String reason) {
+        if (original.getRefundOf() != null || original.getAmount() <= 0) throw bad("Only a paid receipt can be refunded");
+        if (original.isRefunded()) throw bad("This receipt is already refunded");
+        if (original.isTraining()) throw bad("Session pack refunds are not supported yet");
+        var today = LocalDate.now(clock);
+        if (member.getPauseThrough() != null && !member.getPauseThrough().isBefore(today)) {
+            throw bad("End or cancel the membership pause first");
+        }
+        if (original.getAddedDays() != null && member.getValidUntil() != null) {
+            member.setValidUntil(member.getValidUntil().minusDays(original.getAddedDays()));
+        }
+        original.setRefunded(true);
+        var entry = new Payment();
+        entry.setRequestKey("refund_" + original.getId());
+        entry.setRefundOf(original.getId());
+        entry.setRefundReason(reason);
+        entry.setMemberId(original.getMemberId());
+        entry.setBranchId(original.getBranchId());
+        entry.setCoachId(original.getCoachId());
+        entry.setMembershipId(original.getMembershipId());
+        entry.setMembershipName(original.getMembershipName());
+        entry.setMode(original.getMode());
+        entry.setAmount(-original.getAmount());
+        entry.setPaidOn(today);
+        entry.setValidUntil(member.getValidUntil());
+        return payments.save(entry);
     }
 }
