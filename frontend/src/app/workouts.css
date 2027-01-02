@@ -1,0 +1,249 @@
+:host {
+  display: block;
+  max-width: 1320px;
+  overflow-wrap: anywhere;
+}
+.feature {
+  padding: clamp(20px, 3.2vw, 42px);
+  border: 1px solid #e8c57542;
+  border-radius: 18px;
+  margin-bottom: 20px;
+  background:
+    linear-gradient(93deg, #221d14 0%, #19150ef2 32%, #120f09c7 58%, #08070414 100%),
+    url('/images/strength.webp') 72% 30% / cover no-repeat;
+}
+.feature h2 {
+  margin: 16px 0 9px;
+  font: 800 clamp(30px, 3.4vw, 52px)/1 var(--d);
+  text-transform: uppercase;
+}
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px clamp(22px, 4.4vw, 78px);
+  font-size: 13px;
+  color: #d6d3cd;
+  margin-top: 24px;
+}
+.totals strong {
+  display: block;
+  color: var(--ink);
+  font: 800 clamp(34px, 3.5vw, 60px)/1.15 var(--d);
+  margin-bottom: 4px;
+}
+.totals div:first-child strong,
+.live strong,
+.chosen {
+  color: var(--gold);
+}
+progress {
+  display: block;
+  max-width: 100%;
+  width: 420px;
+  height: 8px;
+  accent-color: var(--gold);
+  margin: 15px 0 6px;
+}
+.live small {
+  color: #d1cabd;
+}
+.stack {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stack h2,
+.stack h3,
+.between h2 {
+  margin: 0;
+}
+.stack p,
+.history,
+.move,
+.outline {
+  font-size: 14px;
+}
+.panel .exercise {
+  font: 800 clamp(28px, 2.8vw, 46px)/1.12 var(--d);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.inputs input {
+  font-size: 24px;
+  font-weight: 700;
+}
+.last,
+.move,
+.session-row {
+  border-top: 1px solid var(--line);
+}
+.move {
+  padding: 14px 0;
+  width: 100%;
+  text-align: left;
+}
+.move.chosen {
+  box-shadow: inset 3px 0 var(--gold);
+  padding-left: 14px;
+}
+.move:disabled {
+  color: var(--mute);
+}
+.move .row {
+  font-variant-numeric: tabular-nums;
+}
+.last {
+  padding-top: 16px;
+}
+.discard {
+  margin-top: 18px;
+  font-size: 13px;
+}
+.modes {
+  gap: 6px;
+}
+.modes button,
+.outline span {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 8px 15px;
+}
+.modes button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: #d9be8012;
+  color: var(--gold);
+}
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) 1fr 1fr auto;
+  gap: 14px;
+  width: 100%;
+  align-items: center;
+  padding: 17px 0;
+  text-align: left;
+}
+.entry b {
+  font-size: 16px;
+}
+.entry small {
+  display: block;
+  color: var(--mute);
+  font-size: 13px;
+  margin-top: 4px;
+}
+.entry:hover b,
+.entry small.gold,
+.entry[aria-expanded='true'] b {
+  color: var(--gold);
+}
+.entry .row {
+  justify-content: flex-end;
+}
+.details {
+  background: #10100eb0;
+  padding: clamp(14px, 2vw, 24px);
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+.details p {
+  white-space: pre-wrap;
+}
+.note {
+  border-left: 2px solid var(--gold);
+  padding-left: 14px;
+}
+.pages {
+  margin-top: 12px;
+}
+@media (max-width: 840px) {
+  .entry {
+    grid-template-columns: 1fr 1fr;
+  }
+  .entry > span:nth-child(2) {
+    text-align: right;
+  }
+  .feature {
+    background-position: 68% 35%;
+    background-image: linear-gradient(85deg, #1c170ff2, #09080477), url('/images/strength.webp');
+  }
+  .totals {
+    gap: 16px 24px;
+  }
+}
+@media (max-width: 480px) {
+  .feature {
+    padding: 17px;
+  }
+  .totals {
+    font-size: 12px;
+  }
+  .modes button {
+    padding: 8px 11px;
+  }
+  .entry small {
+    font-size: 12px;
+  }
+  .inputs {
+    gap: 10px;
+  }
+  .entry {
+    gap: 12px;
+  }
+  .history .modes {
+    gap: 6px;
+  }
+}
+.review-line + .review-line {
+  border-top: 1px solid #ffffff12;
+  padding-top: 12px;
+}
+@media (max-width: 660px) {
+  .ongoing {
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 14px;
+  }
+  .ongoing h1 {
+    font-size: 26px;
+  }
+  .ongoing .eyebrow,
+  .ongoing a,
+  .ongoing button span {
+    display: none;
+  }
+  .ongoing button {
+    padding: 0;
+    width: 40px;
+    min-height: 40px;
+  }
+  .live {
+    padding: 15px;
+    margin-bottom: 12px;
+  }
+  .live h2 {
+    margin: 10px 0 6px;
+    font-size: 26px;
+  }
+  .live .row {
+    font-size: 13px;
+  }
+  .live progress {
+    margin: 8px 0 4px;
+  }
+  .stack {
+    gap: 12px;
+  }
+  .panel.stack > .between:first-child:not(:last-child) {
+    margin-bottom: 0;
+  }
+  .inputs input {
+    padding-block: 5px;
+  }
+}

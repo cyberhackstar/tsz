@@ -561,3 +561,63 @@ test('Every activity has a single portrait and a visit enquiry for its own disci
     ).toBe(true);
   }
 });
+
+test('A guided workout resumes across reloads and reaches the coach and owner for one review', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 353, height: 740 });
+  await signIn(page, member);
+  await page.locator('main').getByRole('link', { name: 'Workout studio' }).click();
+  await page.getByLabel('Training plan').selectOption({ label: 'Strength, three days' });
+  await page.getByLabel('Plan day').selectOption('Monday');
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await expect(page.locator('.exercise')).toHaveText('Bench press');
+  await page.getByLabel('Repetitions').fill('8');
+  await page.getByLabel('Load (kg)').fill('52.5');
+  await page.getByRole('button', { name: 'Log set' }).click();
+  await expect(page.getByText('1 of 7 sets', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Rest .*Skip/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('1 of 7 sets', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Load (kg)')).toHaveValue('52.5');
+  await page.getByRole('button', { name: 'Log set' }).click();
+  await expect(page.getByText('2 of 7 sets', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo last set' }).click();
+  await expect(page.getByText('1 of 7 sets', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Rope pushdown/ }).click();
+  await page.getByRole('button', { name: 'Time', exact: true }).click();
+  await page.getByLabel('Seconds').fill('25');
+  await page.getByRole('button', { name: 'Log set' }).click();
+  await expect(page.getByText('2 of 7 sets', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(353);
+  await page.getByRole('button', { name: 'Finish workout' }).click();
+  await page.getByLabel('Effort out of 10').selectOption({ label: '7' });
+  await page.getByLabel('Note to coach').fill('Second exercise felt smoother.');
+  await page.getByRole('button', { name: 'Save workout' }).click();
+  await expect(page.locator('.entry').filter({ hasText: 'Awaiting review' })).toContainText(
+    '420 kg',
+  );
+  await signIn(page, owner);
+  await page.getByRole('link', { name: /1 workout awaiting feedback/ }).click();
+  await page.locator('.entry').filter({ hasText: 'Aarav Sharma' }).click();
+  await expect(page.getByText('Second exercise felt smoother.')).toBeVisible();
+  await signIn(page, trainer);
+  await page.getByRole('link', { name: /1 workout awaiting feedback/ }).click();
+  await page.locator('.entry').filter({ hasText: 'Aarav Sharma' }).click();
+  await expect(page.locator('.details')).toContainText('25 s · Bodyweight');
+  await page.getByLabel('Feedback for Aarav Sharma').fill('Great control on the second exercise.');
+  await page.getByRole('button', { name: 'Send feedback' }).click();
+  await expect(page.getByText('No workouts waiting for feedback.')).toBeVisible();
+  await signIn(page, member);
+  await page.getByRole('button', { name: 'Club updates' }).click();
+  await page.getByText('Your workout has feedback').click();
+  await page.locator('.entry').first().click();
+  await expect(page.getByText('Great control on the second exercise.')).toBeVisible();
+  await page.reload();
+  await page.locator('.entry').first().click();
+  await expect(page.locator('.note')).toContainText('Coach Vikram');
+  await expect(page.getByRole('button', { name: 'Send feedback' })).toHaveCount(0);
+  await page.locator('main').getByRole('link', { name: 'My plan' }).click();
+  await expect(page.getByText('52.5 kg', { exact: true })).toBeVisible();
+});

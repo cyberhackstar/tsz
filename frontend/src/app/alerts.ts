@@ -17,7 +17,7 @@ interface Notice {
   id: number;
   title: string;
   message: string;
-  destination: 'classes' | 'training' | 'benefits';
+  destination: 'classes' | 'training' | 'benefits' | 'workouts';
   createdAt: string;
   seen: boolean;
 }

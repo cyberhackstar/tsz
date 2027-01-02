@@ -25,6 +25,12 @@ In any workspace, select **Search**, press Ctrl+K or use ⌘K to find pages. Own
 - Under **Attendance**, the assigned instructor or owner can record attendance after a booked class starts. Members see only their own results in **My history**. The rate uses recorded outcomes in the last 30 days. A gym entry alone never counts as class attendance.
 - Open the bell to check individual updates for reservations, waitlist promotions, schedule changes, personal training and membership benefits. The inbox is private to each account. No external message provider is required for these updates.
 
+## Guided workout demo
+
+1. As Aarav, open **Workout studio**, choose Monday and log a set. Refresh to resume it, select another exercise or undo the latest set. Finish the session, choose an effort level and add a short note.
+2. As Coach Vikram, follow **Review sessions** on the dashboard. Compare performed sets with the original targets and write feedback. The owner can also review completed sessions across the club.
+3. Return as Aarav and open the bell, then the session details. Check the feedback and the updated lift record. See [workout tracking](ops/CLUB.md#guided-workouts-and-feedback) for the exact rules.
+
 ## Local demo
 
 Use Java 21, Maven 3.9, Node 24.15+ and npm. From the repository root, start one command in each terminal.

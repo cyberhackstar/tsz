@@ -158,6 +158,24 @@ interface Lift {
         </div>
       }
       @case ('workout') {
+        <div class="panel between">
+          <div>
+            <b>{{ own() ? 'Train with your plan' : 'Guided workouts' }}</b><br /><small
+              class="mute"
+              >{{
+                own()
+                  ? 'Log each set and get feedback on finished sessions.'
+                  : 'See completed sets, effort and coach feedback.'
+              }}</small
+            >
+          </div>
+          <a
+            class="btn small"
+            routerLink="/app/workouts"
+            [queryParams]="own() ? {} : { memberId: m.id }"
+            >{{ own() ? 'Open workout studio' : 'Review sessions' }} ↗</a
+          >
+        </div>
         <tsz-plans type="WORKOUT" [memberId]="m.id" [editable]="!own()" />
         <div class="cols">
           <form class="panel" #f="ngForm" (ngSubmit)="addLift(f)">
@@ -340,7 +358,8 @@ interface Lift {
                 <tr>
                   <td>{{ p.paidOn }}</td>
                   <td>
-                    {{ p.membershipName }}{{ p.refundOf ? ' · Refund' : p.refunded ? ' · Refunded' : '' }}
+                    {{ p.membershipName
+                    }}{{ p.refundOf ? ' · Refund' : p.refunded ? ' · Refunded' : '' }}
                   </td>
                   <td>{{ p.mode }}</td>
                   <td>{{ money(p.amount) }}</td>

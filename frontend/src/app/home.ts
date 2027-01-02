@@ -64,6 +64,7 @@ export class Home {
   notices = signal<Notice[]>([]);
   workouts = signal<Plan[]>([]);
   visits = signal<string[]>([]);
+  pendingReviews = signal(0);
   ready = signal(false);
   failed = signal(false);
   isPaused = isPaused;
@@ -114,6 +115,10 @@ export class Home {
         this.visits.set(visits.map((v) => v.date).filter((d) => this.dates.includes(d)));
         this.workouts.set(plans.filter((p) => p.type === 'WORKOUT'));
       } else {
+        this.api
+          .get<{ pending: number }>('/workouts/summary')
+          .then((stats) => this.pendingReviews.set(stats.pending))
+          .catch(() => this.pendingReviews.set(0));
         this.clients.set(await this.api.get<Client[]>('/coaching'));
         if (this.owner) this.dashboard.set(await this.api.get<Dashboard>('/dashboard'));
       }

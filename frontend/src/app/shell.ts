@@ -41,6 +41,7 @@ const classes: Entry = ['classes', 'Classes', LucideCalendarDays];
 const library: Entry = ['templates', 'Plan library', LucideNotebookText];
 const scan: Entry = ['gate', 'Scan pass', LucideScanLine];
 const training: Entry = ['training', 'Personal training', LucideCalendarClock];
+const reviews: Entry = ['workouts', 'Workout reviews', LucideListChecks];
 const menu: Record<Role, Entry[]> = {
   ADMIN: [
     home,
@@ -52,6 +53,7 @@ const menu: Record<Role, Entry[]> = {
     ['benefits', 'Member benefits', LucideGift],
     classes,
     training,
+    reviews,
     ['trainers', 'Trainers', LucideDumbbell],
     library,
     ['payments', 'Payments', LucideWallet],
@@ -61,7 +63,16 @@ const menu: Record<Role, Entry[]> = {
     ['announcements', 'Notices', LucideMegaphone],
     ['control', 'Club settings', LucideSettings],
   ],
-  TRAINER: [home, members, classes, scan, training, library, ['payroll', 'My pay', LucideWallet]],
+  TRAINER: [
+    home,
+    members,
+    classes,
+    scan,
+    training,
+    reviews,
+    library,
+    ['payroll', 'My pay', LucideWallet],
+  ],
   MEMBER: [
     ['home', 'Today', LucideLayoutDashboard],
     ['me/workout', 'Workout', LucideDumbbell],
@@ -69,6 +80,7 @@ const menu: Record<Role, Entry[]> = {
     classes,
     training,
     ['benefits', 'My benefits', LucideGift],
+    ['workouts', 'Workout studio', LucideListChecks],
     ['routine', 'My rhythm', LucideTarget],
     ['me/diet', 'Nutrition', LucideUtensils],
     ['me/progress', 'Progress', LucideActivity],

@@ -635,4 +635,127 @@ class ClubWorkflowsTest {
         var next=read(call(owner,post("/api/classes"),form).andExpect(status().isOk()));
         call(member,put("/api/classes/"+next.get("id").asLong()+"/booking?date="+today.plusDays(2)),null).andExpect(status().isOk());
     }
+
+    private long assignedPlan() throws Exception {
+        var rows=read(call(member,get(path(member)+"/plans"),null).andExpect(status().isOk()));
+        for (var plan : rows) if (plan.path("type").asText().equals("WORKOUT")) return plan.path("id").asLong();
+        throw new AssertionError("Missing workout fixture");
+    }
+
+    private JsonNode beginMonday() throws Exception {
+        return read(call(member,post("/api/workouts"),Map.of("planId",assignedPlan(),"day","Monday"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.targetSets").value(7)));
+    }
+
+    private long set(String url,long revision) throws Exception {
+        return read(call(member,put(url+"/sets"),Map.of("revision",revision,"moveIndex",0,"reps",8,"weightKg",42.5))
+            .andExpect(status().isOk())).path("revision").asLong();
+    }
+
+    @Test
+    void guidedWorkoutKeepsTheSnapshotAndNeverPublishesDrafts() throws Exception {
+        var run=beginMonday();
+        var url="/api/workouts/"+run.path("id").asLong();
+        call(coach,delete("/api/plans/"+run.get("planId").asLong()),null).andExpect(status().isOk());
+        long next=set(url,0);
+        assertThat(next).isEqualTo(1);
+        call(member,get("/api/workouts"),null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.active.moves[0].exercise").value("Bench press"))
+            .andExpect(jsonPath("$.active.volumeKg").value(340.0))
+            .andExpect(jsonPath("$.rows").isEmpty());
+        for (var who:List.of(owner,coach,second)) {
+            call(who,get(url),null).andExpect(status().isNotFound());
+            call(who,get("/api/workouts"),null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.stats.completed").value(0))
+                .andExpect(jsonPath("$.active").isEmpty());
+        }
+        call(second,put(url+"/undo"),Map.of("revision",1)).andExpect(status().isNotFound());
+        call(member,put(url+"/undo"),Map.of("revision",0)).andExpect(status().isConflict());
+        call(member,put(url+"/undo"),Map.of("revision",1)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.sets").isEmpty()).andExpect(jsonPath("$.volumeKg").value(0.0));
+        call(member,put(url+"/finish"),Map.of("revision",2,"effort",4)).andExpect(status().isBadRequest());
+        call(member,delete(url+"?revision=2"),null).andExpect(status().isOk());
+        call(member,get(url),null).andExpect(status().isNotFound());
+        call(member,get(path(member)+"/lifts"),null).andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void guidedWorkoutRequiresAnAssignedDayAndAValidSet() throws Exception {
+        var form=Map.of("planId",assignedPlan(),"day","Monday");
+        call(coach,post("/api/workouts"),form).andExpect(status().isForbidden());
+        call(second,post("/api/workouts"),form).andExpect(status().isNotFound());
+        call(member,post("/api/workouts"),Map.of("planId",assignedPlan(),"day","Sunday"))
+            .andExpect(status().isBadRequest());
+        var run=beginMonday();
+        call(member,post("/api/workouts"),form).andExpect(status().isConflict());
+        var url="/api/workouts/"+run.get("id").asLong()+"/sets";
+        for (var badSet: List.of(
+                Map.of("revision",0,"moveIndex",2,"reps",1,"weightKg",52),
+                Map.of("revision",0,"moveIndex",0,"weightKg",52),
+                Map.of("revision",0,"moveIndex",0,"reps",8,"seconds",15,"weightKg",52),
+                Map.of("revision",0,"moveIndex",0,"reps",0,"weightKg",52),
+                Map.of("revision",0,"moveIndex",0,"reps",2.7,"weightKg",52),
+                Map.of("revision",0,"moveIndex",0,"reps",3,"weightKg",-1),
+                Map.of("revision",0,"moveIndex",0,"reps",3,"weightKg",42.555))) {
+            call(member,put(url),badSet).andExpect(status().isBadRequest());
+        }
+        for (int i=0;i<4;i++) call(member,put(url),Map.of("revision",i,"moveIndex",0,"reps",8,"weightKg",25))
+            .andExpect(status().isOk());
+        call(member,put(url),Map.of("revision",4,"moveIndex",0,"reps",1,"weightKg",25))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void completionPostsOnlyRepSetsOnceAndReviewFollowsTheCurrentAssignment() throws Exception {
+        String url="/api/workouts/"+beginMonday().get("id").asLong();
+        var revision=set(url,0);
+        call(member,put(url+"/sets"),Map.of("revision",revision,"moveIndex",1,"seconds",30,"weightKg",0))
+            .andExpect(status().isOk());
+        var finish=Map.of("revision",2,"effort",7,"reflection","Steady pace.");
+        call(member,put(url+"/finish"),finish).andExpect(status().isOk()).andExpect(jsonPath("$.setCount").value(2));
+        call(member,put(url+"/finish"),finish).andExpect(status().isConflict());
+        call(member,delete(url+"?revision=3"),null).andExpect(status().isConflict());
+        call(member,get(path(member)+"/lifts"),null).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].weightKg").value(42.5));
+        call(coach,get("/api/workouts?pending=true"),null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.stats.loggedSets").value(2)).andExpect(jsonPath("$.stats.pending").value(1))
+            .andExpect(jsonPath("$.stats.volumeKg").value(340.0)).andExpect(jsonPath("$.rows[0].memberName").value("Aarav Sharma"));
+        call(second,get("/api/workouts?memberId="+user(member).getId()),null).andExpect(status().isNotFound());
+        call(second,get(url),null).andExpect(status().isNotFound());
+        var feedback=Map.of("revision",3,"feedback","Repeat this session.");
+        call(member,put(url+"/review"),feedback).andExpect(status().isForbidden());
+        user(member).setTrainerId(null);
+        call(coach,get("/api/workouts"),null).andExpect(jsonPath("$.stats.pending").value(0))
+            .andExpect(jsonPath("$.rows").isEmpty());
+        call(coach,put(url+"/review"),feedback).andExpect(status().isNotFound());
+        call(owner,put(url+"/review"),feedback).andExpect(status().isOk());
+        call(owner,put(url+"/review"),feedback).andExpect(status().isConflict());
+        call(member,get(url),null).andExpect(jsonPath("$.feedback").value("Repeat this session."));
+        call(owner,get("/api/workouts?pending=true"),null).andExpect(jsonPath("$.rows").isEmpty());
+        call(member,get("/api/alerts"),null).andExpect(jsonPath("$[0].destination").value("workouts"));
+    }
+
+    @Test
+    void dailyMovementsIncludeTimedSetsWithoutCreatingLiftsAndStaffTotalsAreScoped() throws Exception {
+        String unassigned="9000000004";
+        var id=user(unassigned).getId();
+        var plan=read(call(owner,post("/api/plans"),Map.of("memberId",id,"type","WORKOUT",
+            "title","Core","items",List.of(Map.of("name","Side plank","day","Daily","reps","20s"),
+                Map.of("name","Lunges","day","Tuesday","sets",2,"reps","6")))).andExpect(status().isOk()));
+        String root="/api/workouts";
+        var run=read(call(unassigned,post(root),Map.of("planId",plan.get("id").asLong(),"day","Tuesday"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.targetSets").value(3)));
+        String url=root+"/"+run.get("id").asLong();
+        call(unassigned,put(url+"/sets"),Map.of("revision",0,"moveIndex",0,"seconds",20,"weightKg",0))
+            .andExpect(status().isOk());
+        call(unassigned,put(url+"/finish"),Map.of("revision",1,"effort",5.5)).andExpect(status().isBadRequest());
+        call(unassigned,put(url+"/finish"),Map.of("revision",1,"effort",5)).andExpect(status().isOk());
+        call(unassigned,get(path(unassigned)+"/lifts"),null).andExpect(jsonPath("$").isEmpty());
+        call(unassigned,get(root+"/summary"),null).andExpect(status().isForbidden());
+        call(coach,get(root+"/summary"),null).andExpect(status().isOk()).andExpect(jsonPath("$.pending").value(0));
+        call(coach,get(root+"?memberId="+id),null).andExpect(status().isNotFound());
+        call(owner,get(root+"/summary"),null).andExpect(status().isOk()).andExpect(jsonPath("$.pending").value(1));
+        call(owner,get(root+"?memberId="+id),null).andExpect(jsonPath("$.stats.loggedSets").value(1))
+            .andExpect(jsonPath("$.stats.volumeKg").value(0.0));
+    }
 }

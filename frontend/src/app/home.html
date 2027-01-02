@@ -43,6 +43,14 @@
 } @else if (!ready()) {
   <p role="status" class="mute">Loading your day…</p>
 } @else {
+  @if (!member && pendingReviews()) {
+    <a class="panel between review" routerLink="/app/workouts"
+      ><b
+        ><span class="gold">{{ pendingReviews() }}</span>
+        {{ pendingReviews() === 1 ? 'workout' : 'workouts' }} awaiting feedback</b
+      ><span class="link">Review sessions ↗</span></a
+    >
+  }
   @if (dashboard(); as d) {
     @if (d.requests || d.paused || d.rewards) {
       <a class="panel between review" routerLink="/app/benefits">
@@ -216,7 +224,8 @@
           }
         </ul>
         <div class="row">
-          <a routerLink="/app/me/workout" class="btn small">Log a lift</a
+          <a routerLink="/app/workouts" class="btn small">Workout studio</a
+          ><a routerLink="/app/me/workout" class="btn small ghost">Log a lift</a
           ><a class="btn small ghost" routerLink="/app/me/progress">Track progress</a>
         </div>
       </section>
