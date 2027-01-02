@@ -32,6 +32,7 @@ export const routes: Routes = [
         canActivate: [signedIn],
         loadComponent: () => import('./benefits').then((p) => p.Benefits),
       },
+      { path: 'workouts', loadComponent: () => import('./workouts').then((w) => w.Workouts) },
       { path: 'training', loadComponent: () => import('./training').then((p) => p.Training) },
       { path: 'home', loadComponent: () => import('./home').then((p) => p.Home) },
       {

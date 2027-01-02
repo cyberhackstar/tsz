@@ -44,3 +44,9 @@ updates=$(docker compose exec -T db psql -XAt -U sweatzone -d restored -c "SELEC
 [[ "$updates" == 2 ]]
 echo "Restored the single class cancellation and both club updates."
 echo "Backup restored. Verified three receipts, one referral reward and one approved pause."
+workouts=$(docker compose exec -T db psql -XAt -U sweatzone -d restored -c "SELECT count(*)
+ FROM workouts w JOIN workout_sets s ON w.id=s.workout_id
+ JOIN workout_moves m ON m.workout_id=w.id AND m.position=s.move_index
+ WHERE w.feedback='Keep the same tempo.' AND w.volume_kg=180 AND s.reps=8 AND m.exercise='Goblet squat'")
+[[ "$workouts" == 1 ]]
+echo "Restored the reviewed workout, exercise snapshot and set."

@@ -114,4 +114,34 @@ assert.equal((await after()).validUntil,shifted(8));
 await send(members[0],url,{},'PUT',[400]);
 assert.equal((await send(members[0],'training')).packs[0].remaining,5);
 assert.equal((await send(owner,'business')).locations[0].collected,5400);
+// Save conflicts must not double-count lifts or send duplicate feedback.
+const template=await send(trainer,'plans',{memberId:first.id,title:'Strength rotation',type:'WORKOUT',
+  items:[{day:'Daily',name:'Plank',sets:1,reps:'30 sec'},{day:'Tuesday',name:'Goblet squat',sets:3,reps:'8'}]});
+const parallel=async (who,path,payload,method='PUT')=>{
+  const responses=await Promise.all([1,2].map(()=>send(who,path,payload,method,[200,409])));
+  assert.equal(responses.filter(v=>v===409).length,1);
+  return responses.find(v=>v!==409);
+};
+const run=await parallel(members[0],'workouts',{planId:template.id,day:'Tuesday'},'POST');
+assert.equal(run.targetSets,4);
+const route='workouts/'+run.id;
+await send(trainer,route,null,'GET',[404]);
+await send(members[1],route,null,'GET',[404]);
+const saved=await parallel(members[0],route+'/sets',{revision:run.revision,moveIndex:1,reps:8,weightKg:22.5});
+assert.equal(saved.setCount,1);
+assert.equal((await send(members[0],'workouts')).active.sets.length,1);
+const done=await parallel(members[0],route+'/finish',{revision:saved.revision,effort:6,reflection:'Good control'});
+assert.equal(done.volumeKg,180);
+assert.equal((await send(members[0],'members/'+first.id+'/lifts')).length,1);
+assert.equal((await send(trainer,'workouts?pending=true')).stats.pending,1);
+const evaluated=await parallel(trainer,route+'/review',{revision:done.revision,feedback:'Keep the same tempo.'});
+assert.equal(evaluated.reviewer,'CI Coach');
+assert.equal((await send(owner,'workouts')).stats.pending,0);
+assert.equal((await send(members[0],'alerts')).filter(n=>n.destination==='workouts').length,1);
+const draft=await send(members[0],'workouts',{planId:template.id,day:'Tuesday'});
+const extra='workouts/'+draft.id;
+const timed=await send(members[0],extra+'/sets',{revision:draft.revision,moveIndex:0,seconds:30,weightKg:0},'PUT');
+await send(members[0],extra+'?revision='+timed.revision,null,'DELETE');
+assert.equal((await send(members[0],'workouts')).active,null);
+console.log('Concurrent workout starts, saves, completions and reviews produced one lift and one review.');
 console.log('Production containers passed the exercise with synthetic club records.');
