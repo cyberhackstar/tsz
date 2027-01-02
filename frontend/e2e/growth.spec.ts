@@ -71,7 +71,8 @@ test('Member keeps progress photos private until sharing with the coach', async 
 
   await signIn(page, '9000000010');
   await page.getByRole('link', { name: 'Members', exact: true }).click();
-  await page.getByText('Aarav Sharma').click();
+  await expect(page).toHaveURL(/\/app\/members/);
+  await page.getByText('Aarav Sharma', { exact: true }).click();
   await page.getByRole('button', { name: 'progress' }).click();
   await expect(page.getByRole('img', { name: /front photo/ })).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
