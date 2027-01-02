@@ -113,6 +113,16 @@ export class Landing {
     ['visit', 'Visit us'],
   ];
   programs = programs;
+  activities = [
+    ['weight', 'Weight training'],
+    ['group', 'Group sessions'],
+    ['yoga', 'Yoga'],
+    ['zumba', 'Zumba & aerobics'],
+    ['hiit', 'HIIT'],
+    ['core', 'Core workout'],
+    ['flexibility', 'Body flexibility'],
+    ['open', 'Open area'],
+  ] as const;
   active = signal('home');
   menu = signal(false);
   selected = signal<number | null>(null);
