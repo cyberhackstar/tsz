@@ -42,6 +42,7 @@ export class Renewals {
   trainers = signal<Trainer[]>([]);
   branches = signal<Branch[]>([]);
   ready = signal(false);
+  expanded = signal(false);
   busy = signal(false);
   sending = signal(false);
   emailEnabled = signal(false);

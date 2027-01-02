@@ -759,6 +759,16 @@ class ClubWorkflowsTest {
             .andExpect(jsonPath("$.stats.volumeKg").value(0.0));
     }
 
+    @Test
+    void demoNeverEnablesOutboundRenewalEmailEvenWithAConfiguredSender() {
+        var env=new org.springframework.mock.env.MockEnvironment();
+        env.setActiveProfiles("demo");
+        var sender=new in.sweatzone.integrations.RenewalMail(env,"smtp.example.test",587,"test","mock","desk@example.test");
+        assertThat(sender.enabled()).isFalse();
+        assertThatThrownBy(()->sender.send("member@example.test",LocalDate.now(clock)))
+            .isInstanceOf(IllegalStateException.class);
+    }
+
     @MockitoBean in.sweatzone.integrations.RenewalMail mail;
     @Autowired in.sweatzone.integrations.RenewalDelivery delivery;
     @Autowired RenewalNoticeRepo notices;

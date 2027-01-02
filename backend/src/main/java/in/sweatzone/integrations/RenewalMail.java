@@ -3,6 +3,7 @@ package in.sweatzone.integrations;
 import java.time.*;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Component;
@@ -13,11 +14,11 @@ public class RenewalMail {
     private final String from;
     private final boolean enabled;
 
-    public RenewalMail(@Value("${TSZ_SMTP_HOST:}") String host, @Value("${TSZ_SMTP_PORT:587}") int port,
+    public RenewalMail(Environment environment, @Value("${TSZ_SMTP_HOST:}") String host, @Value("${TSZ_SMTP_PORT:587}") int port,
                        @Value("${TSZ_SMTP_USER:}") String username, @Value("${TSZ_SMTP_PASSWORD:}") String password,
                        @Value("${TSZ_SMTP_FROM:}") String from) {
         this.from=from;
-        enabled=!host.isBlank() && !username.isBlank() && !password.isBlank() && !from.isBlank();
+        enabled=!environment.matchesProfiles("demo") && !host.isBlank() && !username.isBlank() && !password.isBlank() && !from.isBlank();
         smtp.setHost(host);
         smtp.setPort(port);
         smtp.setUsername(username);

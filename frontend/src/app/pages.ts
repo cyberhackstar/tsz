@@ -20,6 +20,82 @@ type Form = { value: any; reset(): void };
 /** Members list for owner and trainers; the same component lists trainers for the owner. */
 @Component({
   imports: [FormsModule, RouterLink, IntakeFields],
+  styles: [
+    `
+      .coach-access [role='switch'] {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 40px;
+      }
+      .coach-access [role='switch']::after {
+        content: '';
+        display: block;
+        min-width: 27px;
+        height: 15px;
+        border-radius: 20px;
+        background: radial-gradient(circle at 7px, #dbdad4 5px, transparent 6px), #474641;
+      }
+      .coach-access [aria-checked='true']::after {
+        background: radial-gradient(circle at 20px, #161512 5px, transparent 6px), var(--gold);
+      }
+      .coach-access [aria-checked='true'] {
+        border-color: #8f7442;
+        color: var(--gold);
+      }
+      @media (max-width: 1100px) {
+        .coach-access table,
+        .coach-access tbody {
+          display: block;
+          white-space: normal;
+        }
+        .coach-access thead {
+          display: none;
+        }
+        .coach-access tr {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 8px;
+          align-items: center;
+          padding: 6px 0;
+        }
+        .coach-access tr + tr {
+          margin-top: 18px;
+          padding-top: 22px;
+          border-top: 1px solid var(--line);
+        }
+        .coach-access td {
+          padding: 0;
+          min-width: 0;
+          border: 0;
+          overflow-wrap: anywhere;
+        }
+        .coach-access td:nth-child(3)::after {
+          content: ' assigned';
+        }
+        .coach-access td:nth-child(2),
+        .coach-access td:nth-child(4) {
+          text-align: right;
+        }
+        .coach-access td:nth-child(n + 5) {
+          grid-column: 1/-1;
+          margin-top: 6px;
+        }
+        .coach-access td:nth-child(6) {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .coach-access td:first-child b {
+          font-size: 18px;
+        }
+        .coach-access [role='switch'] {
+          min-height: 44px;
+        }
+      }
+    `,
+  ],
   template: ` <div class="head">
       <h1>{{ trainersPage ? 'Trainers' : 'Members' }}</h1>
       @if (admin) {
@@ -76,7 +152,7 @@ type Form = { value: any; reset(): void };
         Membership access applies only to assigned members. Blocking a trainer switches both
         permissions off.
       </p>
-      <div class="panel scroll">
+      <div class="panel scroll coach-access">
         <table>
           <thead>
             <tr>
@@ -130,7 +206,7 @@ type Form = { value: any; reset(): void };
               </tr>
             } @empty {
               <tr>
-                <td colspan="5" class="mute">No trainers yet.</td>
+                <td colspan="6" class="mute">No trainers yet.</td>
               </tr>
             }
           </tbody>

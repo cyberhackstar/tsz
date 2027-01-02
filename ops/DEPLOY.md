@@ -46,7 +46,7 @@ Check a synthetic account after migration. Grant a trainer date access, change a
 
 The owner can immediately post private in-app reminders without an external service. Individual email, SMS and WhatsApp drafts open in the operator’s device apps for opted-in members. The operator reviews and sends those manually. The separate automated WhatsApp workflow retains its provider configuration. External delivery costs and quotas depend on the provider.
 
-For server-side email, use an approved sender account that supports authenticated SMTP submission with STARTTLS. Configure these variables in the deployment environment and recreate the backend container. Keep the credentials out of source control. Leave the sender values empty to disable dispatch.
+The demo profile always disables SMTP, even if sender credentials are present. For server-side email, use an approved sender account that supports authenticated SMTP submission with STARTTLS. Configure these variables in the deployment environment and recreate the backend container. Keep the credentials out of source control. Leave the sender values empty to disable dispatch.
 
 | Variable | Value |
 | --- | --- |

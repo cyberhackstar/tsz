@@ -631,6 +631,8 @@ test('Owner delegates, checks trainer history and downloads a private expiry rep
   for (const name of [/Edit dates/, /Offline payments/]) {
     const grant = page.getByRole('switch', { name }).first();
     await expect(grant).toHaveAttribute('aria-checked', 'false');
+    const box = await grant.boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
     page.once('dialog', (d) => d.accept());
     await grant.click();
     await expect(grant).toHaveAttribute('aria-checked', 'true');
@@ -673,6 +675,9 @@ test('Owner delegates, checks trainer history and downloads a private expiry rep
   await signIn(page, owner);
   await page.goto('/app/renewals');
   await page.getByRole('button', { name: /Due within 7 days/ }).click();
+  await expect(page.getByLabel('Expires through')).toBeHidden();
+  await page.getByRole('button', { name: /Trainer, branch/ }).click();
+  await page.getByLabel('Expires through').fill(end);
   await page.getByLabel('Find a member').fill('9888812889');
   await expect(page.getByRole('link', { name: 'Membership Tester' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Email draft' })).toHaveAttribute('href', /^mailto:/);

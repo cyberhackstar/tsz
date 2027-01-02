@@ -135,7 +135,26 @@ article > div,
     justify-content: flex-start;
   }
 }
+.more-filters {
+  display: none;
+}
 @media (max-width: 560px) {
+  .filters:not(.expanded) label:nth-child(n + 3) {
+    display: none;
+  }
+  .more-filters {
+    display: inline-flex;
+    margin-top: 12px;
+    align-items: center;
+    min-height: 34px;
+  }
+  .more-filters::after {
+    content: '+';
+    margin-left: 8px;
+  }
+  .more-filters[aria-expanded='true']::after {
+    content: '−';
+  }
   .collection {
     gap: 8px;
   }

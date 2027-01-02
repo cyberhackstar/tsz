@@ -34,7 +34,7 @@
   @if (tab() === 'Directory') {
     @let f = criteria();
     <div class="panel">
-      <div class="filters">
+      <div class="filters" id="desk-filters" [class.expanded]="expanded()">
         <label
           >Find a member<input
             type="search"
@@ -82,6 +82,16 @@
             (ngModelChange)="change({ through: $event })"
         /></label>
       </div>
+      <button
+        type="button"
+        class="link more-filters"
+        aria-controls="desk-filters"
+        [attr.aria-expanded]="expanded()"
+        (click)="expanded.set(!expanded())"
+      >
+        {{ expanded() ? 'Fewer filters' : 'Trainer, branch & dates'
+        }}{{ !expanded() && (f.trainer || f.branch || f.from || f.through) ? ' · Filtered' : '' }}
+      </button>
       @if (f.from && f.through && f.through < f.from) {
         <p class="bad">The end of the range must be on or after the start.</p>
       }
