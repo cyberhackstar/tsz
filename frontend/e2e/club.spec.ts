@@ -441,3 +441,71 @@ test('The owner can inspect a chart and jump straight to a member by phone', asy
   await page.keyboard.press('Control+k');
   await expect(search).toHaveValue('');
 });
+
+test('Class calendar, one-date cancellation, private updates and next weekly slot', async ({
+  page,
+}) => {
+  await signIn(page, member);
+  await page.goto('/app/classes');
+  const yoga = page.locator('article.class-item').filter({ hasText: 'Yoga' });
+  const original = await yoga.locator('.date span').innerText();
+  await yoga.getByText('Book spot').click();
+  await expect(yoga.getByText('Your place is confirmed')).toBeVisible();
+  const file = page.waitForEvent('download');
+  await yoga.getByText('Add to calendar').click();
+  const download = await file;
+  const { readFile } = await import('node:fs/promises');
+  const contents = await readFile(await download.path(), 'utf8');
+  expect(contents).toContain('SUMMARY:Yoga · The Sweat Zone');
+  expect(contents).toMatch(/DTSTART:\d{8}T003000Z\r\nDTEND:\d{8}T013000Z/);
+  expect(contents).not.toContain('Aarav');
+  await signIn(page, owner);
+  await page.goto('/app/classes');
+  await yoga.getByText('Manage').click();
+  await yoga.getByLabel('Reason shown in updates').fill('Studio maintenance');
+  await yoga.getByRole('button', { name: 'Cancel this date' }).click();
+  await expect(yoga.locator('.date span')).not.toHaveText(original);
+  await page.locator('.class-tabs').getByText('Changes').click();
+  await expect(page.locator('article.record')).toContainText('Studio maintenance');
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signIn(page, member);
+  const bell = page.getByRole('button', { name: 'Club updates' });
+  await bell.click();
+  const inbox = page.getByRole('dialog', { name: 'Club updates' });
+  await inbox.getByRole('button', { name: /Studio maintenance/ }).click();
+  await expect(yoga.locator('.date span')).not.toHaveText(original);
+  await expect(yoga.getByText('Book spot')).toBeVisible();
+  await yoga.getByText('Book spot').click();
+  await expect(yoga.getByText('Your place is confirmed')).toBeVisible();
+  await yoga.getByText('Cancel booking').click();
+  await expect(yoga.getByText('Book spot')).toBeVisible();
+  await bell.click();
+  await inbox.getByText('Mark all shown as read').click();
+  await expect(inbox.getByText(/· 0 unread/)).toBeVisible();
+  await page.reload();
+  await bell.click();
+  await expect(inbox.getByText(/· 0 unread/)).toBeVisible();
+});
+
+test('Trainer keeps an attendance register after class and the member sees only their own results', async ({
+  page,
+}) => {
+  await signIn(page, trainer);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/app/classes');
+  await page.locator('.class-tabs').getByText('Attendance').click();
+  const yoga = page.locator('article.record').filter({ hasText: 'Yoga' });
+  const row = yoga.locator('.participant').filter({ hasText: 'Aarav Sharma' });
+  await row.getByText('Absent').click();
+  await expect(row.getByText('Absent')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await page.locator('.class-tabs').getByText('Attendance').click();
+  await expect(row.getByText('Absent')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(320);
+  await signIn(page, member);
+  await page.goto('/app/classes');
+  await page.getByText('My history').click();
+  await expect(yoga.getByText('Absent')).toBeVisible();
+  await expect(page.getByText('Priya Meena')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Present', exact: true })).toHaveCount(0);
+});

@@ -22,6 +22,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class Errors {
+    @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
+    ResponseEntity<Map<String,String>> stale() {
+        return ResponseEntity.status(409).body(Map.of("message","Another update was saved first. Refresh and try again."));
+    }
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<Map<String, String>> status(ResponseStatusException e) {
         return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", String.valueOf(e.getReason())));

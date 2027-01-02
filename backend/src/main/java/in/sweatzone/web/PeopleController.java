@@ -22,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class PeopleController {
+    private final Reservations reservations;
     private static final String TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
     private final UserRepo users;
@@ -95,6 +96,7 @@ public class PeopleController {
         if (!user.getPhone().equals(body.phone())) user.setReminders(false);
         apply(user, body);
         if (body.active() != null) {
+            if (!body.active() && user.getRole()==Role.MEMBER) reservations.releaseUpcoming(user.getId());
             user.setActive(body.active());
         }
         return UserView.of(users.save(user));

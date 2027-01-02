@@ -60,7 +60,7 @@ export const routes: Routes = [
         loadComponent: () => pages().then((p) => p.Templates),
       },
       { path: 'gate', loadComponent: () => import('./gate').then((c) => c.Gate) },
-      { path: 'classes', loadComponent: () => pages().then((p) => p.Classes) },
+      { path: 'classes', loadComponent: () => import('./classes').then((p) => p.Classes) },
       {
         path: 'business',
         data: owner,

@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.*;
 @Service
 @RequiredArgsConstructor
 public class PaymentLedger {
+    private final BookingRepo bookings;
+    private final AppointmentRepo appointments;
     private final PaymentRepo payments;
     private final Clock clock;
 
@@ -57,7 +59,12 @@ public class PaymentLedger {
             throw bad("End or cancel the membership pause first");
         }
         if (original.getAddedDays() != null && member.getValidUntil() != null) {
-            member.setValidUntil(member.getValidUntil().minusDays(original.getAddedDays()));
+            var revised = member.getValidUntil().minusDays(original.getAddedDays());
+            var cutoff = revised.isBefore(today) ? today : revised.plusDays(1);
+            if (bookings.existsByMemberIdAndDateAfter(member.getId(),cutoff.minusDays(1)) ||
+                    appointments.existsByMemberIdAndStartsAtGreaterThanEqual(member.getId(),cutoff.atStartOfDay()))
+                throw bad("Check class and personal training reservations before shortening the membership");
+            member.setValidUntil(revised);
         }
         original.setRefunded(true);
         var entry = new Payment();

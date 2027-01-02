@@ -16,4 +16,9 @@ public class Booking {
     private Long classId;
     private Long memberId;
     private LocalDate date;
+    @Column(nullable=false) private boolean waitlisted;
+    @Column(length=10) private String outcome;
+    private Long markedBy;
+    private LocalDateTime markedAt;
+    @Version private long revision;
 }

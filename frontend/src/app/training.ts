@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api, isPaused, Branch, Toast, User, today, shortDate, clockTime, money } from './core';
@@ -118,6 +118,9 @@ export class Training {
     this.packs().some((p) => p.expiresOn >= s.startsAt.slice(0, 10) && p.remaining > 0);
   constructor() {
     this.load();
+  }
+  @HostListener('window:tsz-refresh') reloadUpdates() {
+    if (!this.busy()) this.load();
   }
   async load() {
     const [calendar, locations, me] = await Promise.all([

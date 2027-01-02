@@ -38,4 +38,9 @@ benefits=$(docker compose exec -T db psql -XAt -U sweatzone -d restored -c   "SE
    JOIN users u ON u.id=p.member_id WHERE p.state='APPROVED' AND p.credited_days=1
    AND l.rewarded_on IS NOT NULL AND l.reward_days=7 AND u.valid_until=l.reward_expiry+1")
 [[ "$benefits" == 1 ]]
+classes=$(docker compose exec -T db psql -XAt -U sweatzone -d restored -c "SELECT count(*) FROM class_changes WHERE NOT series AND affected=1")
+[[ "$classes" == 1 ]]
+updates=$(docker compose exec -T db psql -XAt -U sweatzone -d restored -c "SELECT count(*) FROM club_alerts WHERE title='Class cancelled'")
+[[ "$updates" == 2 ]]
+echo "Restored the single class cancellation and both club updates."
 echo "Backup restored. Verified three receipts, one referral reward and one approved pause."

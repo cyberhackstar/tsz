@@ -67,3 +67,15 @@ After a local match, the gateway sends POST /api/public/terminal/check-in with h
 ## Launch checks
 
 Review signed-in write attempts in **Club settings**. The last 100 are shown for the selected actor. The activity log stores method, route pattern, numeric target where present, actor, response status and time. It omits credentials and request contents. It is an operational log, with no guarantee of tamper resistance. Configure retention, monitoring and an independent audit destination as required. Verify backup restoration and the [deployment checklist](DEPLOY.md). Test the installed web app on actual iOS and Android devices. The service worker caches only the public connection screen and the TSZ crest. Verify that disconnecting and reloading a member page shows the reconnect screen without account details or a QR pass.
+
+## Group class operations
+
+Each recurring class lasts one hour. The next available date is bookable. All dates and cutoffs use Jaipur time. Trainers cannot be assigned overlapping weekly classes, including across midnight. Members cannot hold overlapping class, waitlist or private session reservations. Adjacent hours are allowed.
+
+Use **Classes → Manage** to cancel one upcoming date or retire a series. Give a short reason suitable for everyone on the roster, including the waitlist. This releases those places and sends private in-app updates to those members and the assigned coach. The next weekly date opens automatically after a single cancellation. Retiring stops future sessions and preserves previous registers. The **Changes** tab shows cancellations for upcoming dates and the past 30 days. Review branch and date before confirming.
+
+A member leaving a confirmed place before class promotes the first person waiting. Disabling a member also releases their upcoming group places. Reactivation does not restore these reservations. Resolve outstanding class and private bookings before a refund that would invalidate them. A downloaded calendar event is a one-hour snapshot with the venue and no member details. It does not sync after a cancellation.
+
+Under **Attendance**, the assigned trainer and the owner see confirmed rosters after class starts. Mark present from the start, absent after the hour ends, and select a mark again to clear it. Corrections close seven days after the start. A stale update requires a refresh. The 30-day attendance rate equals present divided by all marked places. Unmarked places and waitlists do not enter that denominator. A member sees only their own results. Entry scans remain separate.
+
+**Club updates** shows the latest 40 events for the signed-in account. The badge counts unread items in this list. It refreshes on navigation, on opening the inbox, on returning to the tab and every minute while visible. Marking all shown as read leaves later events unread. The inbox does not send email, push notifications or WhatsApp messages. Recheck the timetable for current status.

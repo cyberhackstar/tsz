@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
   Api,
-  GymClass,
   Membership,
   Payment,
   PlanType,
@@ -14,8 +13,6 @@ import {
   daysLeft,
   money,
   today,
-  shortDate,
-  clockTime,
 } from './core';
 import { Plans } from './plans';
 type Form = { value: any; reset(): void };
@@ -261,165 +258,6 @@ export class People {
 })
 export class Templates {
   type = signal<PlanType>('WORKOUT');
-}
-
-@Component({
-  imports: [FormsModule],
-  template: ` <div class="head"><h1>Classes</h1></div>
-    @if (role === 'ADMIN') {
-      <form class="panel" #f="ngForm" (ngSubmit)="add(f)">
-        <div class="fields">
-          <label>Class<input name="name" ngModel required /></label>
-          <label
-            >Day<select name="dayOfWeek" ngModel required>
-              @for (d of days; track d) {
-                <option [value]="d">{{ d.toLowerCase() }}</option>
-              }
-            </select></label
-          >
-          <label>Starts<input name="startTime" type="time" ngModel required /></label>
-          <label
-            >Spots<input name="capacity" type="number" ngModel required min="1" max="200"
-          /></label>
-          <label
-            >Trainer<select name="trainerId" [ngModel]="null">
-              <option [ngValue]="null">None</option>
-              @for (t of trainers(); track t.id) {
-                <option [disabled]="!t.active" [ngValue]="t.id">{{ t.name }}</option>
-              }
-            </select></label
-          >
-          <label
-            >Branch<select name="branchId" [ngModel]="1" required>
-              @for (b of branches(); track b.id) {
-                <option [ngValue]="b.id">{{ b.name }}</option>
-              }
-            </select></label
-          ><button class="btn" [disabled]="f.invalid || busy()">Add class</button>
-        </div>
-      </form>
-    }
-    <div class="cols">
-      @for (c of classes(); track c.id) {
-        <div class="panel">
-          <div class="between">
-            <h2 style="margin:0">{{ c.name }}</h2>
-            <span class="num gold" style="font-size:26px">{{ clockTime(c.startTime) }}</span>
-          </div>
-          <p style="margin:14px 0">
-            {{ shortDate(c.date) }} · {{ c.trainer || 'The Sweat Zone' }} · {{ location(c.branchId)
-            }}<br />
-            <span class="mute"
-              >{{ c.capacity - c.booked }} of {{ c.capacity }} spots left ·
-              {{ c.waiting }} waiting</span
-            >
-          </p>
-          <progress [value]="c.booked" [max]="c.capacity" aria-label="Spots filled"></progress>
-          @if (c.mine) {
-            <p class="gold">
-              {{
-                c.waitPosition
-                  ? 'Waitlist position ' + c.waitPosition + ' · You move up automatically'
-                  : 'Your place is confirmed'
-              }}
-            </p>
-          }
-          @if (c.roster.length) {
-            <p>Booked: {{ c.roster.join(', ') }}</p>
-          }
-          @if (role === 'MEMBER') {
-            <button
-              class="btn"
-              style="margin-top:12px"
-              [class.ghost]="c.mine"
-              [disabled]="busy() || (!c.mine && paused(c.date))"
-              (click)="book(c)"
-            >
-              {{
-                c.mine
-                  ? c.waitPosition
-                    ? 'Leave waitlist'
-                    : 'Cancel booking'
-                  : paused(c.date)
-                    ? 'Membership paused'
-                    : c.booked === c.capacity
-                      ? 'Join waitlist'
-                      : 'Book spot'
-              }}
-            </button>
-          }
-          @if (role === 'ADMIN') {
-            <button class="btn ghost small" (click)="remove(c)">Remove class</button>
-          }
-        </div>
-      } @empty {
-        <p class="panel mute">No classes scheduled yet.</p>
-      }
-    </div>`,
-})
-export class Classes {
-  branches = signal<Branch[]>([]);
-  branchFilter = signal(0);
-  location = (id: number) => this.branches().find((b) => b.id === id)?.name;
-  private branchRequest = inject(Api)
-    .get<Branch[]>('/branches')
-    .then((rows) => this.branches.set(rows));
-
-  private api = inject(Api);
-  private toast = inject(Toast);
-  role = this.api.user()!.role;
-  days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
-  profile = signal(this.api.user()!);
-  paused = (date: string) => isPaused(this.profile(), date);
-  classes = signal<GymClass[]>([]);
-  busy = signal(false);
-  shortDate = shortDate;
-  clockTime = clockTime;
-  trainers = signal<Trainer[]>([]);
-  constructor() {
-    this.load();
-  }
-  async load() {
-    const [classes, me] = await Promise.all([
-      this.api.get<GymClass[]>('/classes'),
-      this.role === 'MEMBER' ? this.api.get<User>('/me') : null,
-    ]);
-    if (me) this.profile.set(me);
-    this.classes.set(classes);
-    if (this.role === 'ADMIN') this.trainers.set(await this.api.get<Trainer[]>('/trainers'));
-  }
-  async add(f: Form) {
-    if (this.busy()) return;
-    this.busy.set(true);
-    try {
-      await this.api.post('/classes', f.value);
-      f.reset();
-      await this.load();
-    } finally {
-      this.busy.set(false);
-    }
-  }
-  async book(c: GymClass) {
-    if (this.busy()) return;
-    this.busy.set(true);
-    const url = `/classes/${c.id}/booking?date=${c.date}`;
-    try {
-      if (c.mine) await this.api.delete(url);
-      else await this.api.put(url + '&waitlist=' + (c.booked === c.capacity), {});
-      this.toast.show(c.mine ? 'Reservation removed.' : 'Reservation saved.');
-    } catch {
-      /* API displays the reason. Refresh even if someone took the last spot. */
-    } finally {
-      this.busy.set(false);
-      await this.load();
-    }
-  }
-  async remove(c: GymClass) {
-    if (confirm(`Remove the recurring class ${c.name} and all of its bookings?`)) {
-      await this.api.delete(`/classes/${c.id}`);
-      await this.load();
-    }
-  }
 }
 
 /** The owner's simple ledgers and lists, chosen by route. */

@@ -9,7 +9,7 @@ A multi-branch application for The Sweat Zone, based at Tonk Road, Jaipur. The p
 3. Under **Members → Payments**, select a plan after collecting the money. The member receives a printable receipt and updated validity. The dashboard shows six months of collections and expenses, visits over seven days, missed weeks and upcoming renewals. The payments ledger supports filtered CSV exports.
 4. As a trainer, open an assigned member. Build a workout or nutrition plan from a template, review lifts and measurements, and leave a coaching note. Journal entries are shared with that member, their current trainer and the owner. Trainers see rosters for classes they teach and cannot open the payments ledger.
 5. As a member, open **Gym pass**. The QR code expires after 90 seconds. The owner or assigned trainer can scan it once, using the camera or a QR image. A member can be checked in once per Jaipur day. Direct check-in is optional.
-6. Reserve the next occurrence of a class. A full session offers a waitlist and an exact position. Cancellation promotes the next eligible member. Recheck the timetable for changes. Members can also use rest timers, track personal bests, see their progress and share coach updates.
+6. Reserve the next occurrence of a class. A full session offers a waitlist and an exact position. Cancellation promotes the next eligible member. Use **Add to calendar** for a confirmed spot. The bell shows promotions and schedule changes. Calendar downloads are snapshots, so recheck the timetable before travel. Members can also use rest timers, track personal bests, see their progress and share coach updates.
 
 The public site uses original illustrative campaign imagery. Replace it with approved club photos before making claims about the actual premises. The flyer supplies the two phone numbers, address, program names and starting ₹1,200 monthly plan. The WhatsApp link uses the destination encoded in the printed WhatsApp QR code. Confirm that the code still works, along with current rates and terms, before launch. The Instagram link comes from the flyer’s Instagram code. The eight activity pictures in `frontend/public/images/flyer/` are temporary crops from the flyer.
 
@@ -18,6 +18,12 @@ The public site uses original illustrative campaign imagery. Replace it with app
 The crest in `frontend/public/tsz.svg` preserves the original pixels from the supplied profile screenshot inside a round crop. The app icons use the same artwork. Use the original design file for large-format print. The campaign gallery uses generated illustrations of strength, conditioning and yoga. Visitors can swipe or use the previous and next controls. **Book a visit** carries their chosen discipline into the enquiry form.
 
 In any workspace, select **Search**, press Ctrl+K or use ⌘K to find pages. Owners and trainers can also enter at least two characters from a member's name, phone or club ID. A trainer sees only assigned members. Closing the dialog clears the results. In the owner's overview, select a month or day in either chart to see exact values.
+
+## Class operations
+
+- Open **Classes** to see the next date for each weekly class. Owners can add a class, cancel one date with a reason or retire the series. Trainers can filter to classes they teach. Booking conflicts include other classes, waitlists and personal training.
+- Under **Attendance**, the assigned instructor or owner can record attendance after a booked class starts. Members see only their own results in **My history**. The rate uses recorded outcomes in the last 30 days. A gym entry alone never counts as class attendance.
+- Open the bell to check individual updates for reservations, waitlist promotions, schedule changes, personal training and membership benefits. The inbox is private to each account. No external message provider is required for these updates.
 
 ## Local demo
 

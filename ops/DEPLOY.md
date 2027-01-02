@@ -28,7 +28,7 @@ Use **Pricing** to publish or retire plans. New installations start with the fly
 
 1. Keep the original Compose project name, database credentials, JWT secret and volume. Record the currently deployed image tags. Stop writes before the final backup. Do not run `docker compose down -v`.
 2. Run `./ops/backup.sh "$HOME/private-backups/tsz"` with the original database running. Test restoration in a separate, empty PostgreSQL database. Confirm the restored tables belong to the original TSZ schema. Check the owner, membership, payment and attendance counts.
-3. For a verified pre-Flyway TSZ database only, set `BASELINE_EXISTING_TSZ=true` for the first startup against the restored copy. Flyway records version 1 and applies versions 2 through 4. Verify sign-in, an existing member, a lead and historical receipts. Never baseline an unknown database.
+3. For a verified pre-Flyway TSZ database only, set `BASELINE_EXISTING_TSZ=true` for the first startup against the restored copy. Flyway records version 1 and applies versions 2 through 7. Verify sign-in, an existing member, a lead and historical receipts. Never baseline an unknown database.
 4. Repeat on the intended database during maintenance. Return the variable to false and recreate the backend. Check for schema validation errors and compare the counts before reopening writes.
 5. On failure, keep writes stopped, preserve the failed database, restore the backup into a separate database and point the previous app release at that restored copy. Verify the original data before reopening access.
 
@@ -56,7 +56,7 @@ Reference — [Create a standard payment link](https://razorpay.com/docs/api/pay
 
 ## Updating installations that already use Flyway
 
-Keep the baseline setting false. With writes paused, back up and restore into an isolated database first. V3 assigns earlier club records to Tonk Road, leaves previous trainer commissions unattributed, and creates the operations tables. V4 adds separate personal-training credits and keeps old receipts marked as membership receipts. V5 adds pause history, invitation attribution and owner settings with zero allowances. Confirm policy with the club before enabling it. Check the existing branch, historic revenue and trainer statements after migration. Test with the [club operations checklist](CLUB.md) before restoring traffic.
+Keep the baseline setting false. With writes paused, back up and restore into an isolated database first. V3 assigns earlier club records to Tonk Road, leaves previous trainer commissions unattributed, and creates the operations tables. V4 adds separate personal-training credits and keeps old receipts marked as membership receipts. V5 adds pause history, invitation attribution and owner settings with zero allowances. Confirm policy with the club before enabling it. Check the existing branch, historic revenue and trainer statements after migration. Apply V6 (refund records) before V7 (class operations). Rehearse on a restored copy and compare booking counts by class and date. For future sessions, V7 archives previously hidden ineligible bookings in legacy_released_bookings and preserves queue order for eligible members. Verify that live bookings plus archived rows equal the previous total. Historic places are kept with blank attendance marks. Set a retention period for the archive and inbox. Test with the [club operations checklist](CLUB.md) before restoring traffic.
 
 ## Separate staging rehearsal
 
