@@ -34,6 +34,9 @@ export interface Membership {
   active: boolean;
 }
 export interface Payment {
+  refunded?: boolean;
+  refundOf?: number | null;
+  refundReason?: string | null;
   training: boolean;
   branchId: number;
   id: number;

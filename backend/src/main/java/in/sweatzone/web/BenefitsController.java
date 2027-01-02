@@ -126,7 +126,7 @@ public class BenefitsController {
         var lead=leads.lockById(id).filter(l->l.getReferrerId()!=null).orElseThrow(Access::notFound);
         if (lead.getRewardedOn()!=null) return lead.getRewardExpiry();
         if (lead.getRewardDays()<=0 || lead.getMemberId()==null || lead.getMemberId().equals(lead.getReferrerId())
-                || !payments.existsByMemberIdAndTrainingFalseAndAmountGreaterThan(lead.getMemberId(),0))
+                || !payments.existsByMemberIdAndTrainingFalseAndRefundedFalseAndAmountGreaterThan(lead.getMemberId(),0))
             throw bad("A qualifying paid membership is required");
         var member=users.lockById(lead.getReferrerId()).filter(m->m.getRole()==Role.MEMBER && m.isActive())
             .orElseThrow(()->bad("Check the referring account"));

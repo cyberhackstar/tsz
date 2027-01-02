@@ -44,7 +44,7 @@ public class BusinessController {
         var today = LocalDate.now(clock);
         var start = today.minusDays(days-1);
         var period = payments.findByPaidOnBetween(start,today);
-        var paid = period.stream().filter(p->p.getMemberId()!=null && p.getAmount()>0)
+        var paid = period.stream().filter(p->p.getMemberId()!=null)
             .collect(Collectors.groupingBy(Payment::getMemberId,Collectors.summingLong(Payment::getAmount)));
         var costs = expenses.findBySpentOnBetween(start,today);
         var visits = attendance.findByDateBetween(start,today);
@@ -64,7 +64,7 @@ public class BusinessController {
             var channels = new ArrayList<Funnel>();
             sources.forEach((name,list)->{
                 var converted = list.stream().map(Lead::getMemberId).filter(Objects::nonNull).distinct().toList();
-                channels.add(new Funnel(name,list.size(),converted.size(),converted.stream().filter(paid::containsKey).count(),
+                channels.add(new Funnel(name,list.size(),converted.size(),converted.stream().filter(m->paid.getOrDefault(m,0L)>0).count(),
                     converted.stream().mapToLong(m->paid.getOrDefault(m,0L)).sum()));
             });
             long active=0, expiring=0, opportunity=0;

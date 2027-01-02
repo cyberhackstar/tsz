@@ -10,6 +10,10 @@ Business insights counts collections and expenses on their posting dates, includ
 
 The acquisition table groups leads by the visitor-supplied utm_source tag. Treat it as a label. Enrolments require a linked account created through the desk. Paid counts linked accounts with a positive receipt in the period. Collections include their receipts in that period. Use the branch comparison for cash reporting because attribution to a lead can differ from the location that accepted payment.
 
+## Refunds
+
+Only the owner can refund, and only a whole membership receipt. The app moves no money. It adds a negative entry dated today, so that day's collections and the trainer's month go down. A month's commission never goes below zero. Receipts recorded before this release keep the member's expiry unchanged, so check it by hand. Session packs cannot be refunded yet. A referral reward already credited stays.
+
 ## Pauses and referrals
 
 The owner sets club-wide terms in **Member benefits → Club policy**. Both allowances start at zero in PostgreSQL. The demo offers 14 pause days per year and seven days per paid referral. Changing the terms requires the version of the rules that the owner opened. Reload if another session has saved newer terms.

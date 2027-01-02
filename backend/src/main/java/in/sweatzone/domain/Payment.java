@@ -26,4 +26,10 @@ public class Payment {
     @Column(nullable=false) private long branchId = 1;
     private Long coachId;
     @org.hibernate.annotations.ColumnDefault("false") private boolean training;
+    /** Membership days this receipt added; null on receipts from before refunds and on session packs. */
+    private Integer addedDays;
+    @org.hibernate.annotations.ColumnDefault("false") private boolean refunded;
+    /** Set on the negative entry that reverses another receipt. */
+    private Long refundOf;
+    @Column(length=200) private String refundReason;
 }

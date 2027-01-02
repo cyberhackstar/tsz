@@ -59,7 +59,7 @@ Playwright starts a fresh demo API on 8080 and Angular on 4300. Stop other local
 
 See [the deployment guide](ops/DEPLOY.md) before starting Compose. Production uses Flyway and schema validation. Upgrades from the original Hibernate-managed schema require a verified backup and a one-time baseline.
 
-Razorpay payment links are optional. Without the three credentials the front desk can still record cash, UPI and card receipts. WhatsApp actions open a draft for staff review. Optional renewal reminders require member permission and a configured provider. The current app supports one business with shared pricing and multiple branches. Automatic refunds, statutory accounting and separate franchise tenants are outside this release.
+Razorpay payment links are optional. Without the three credentials the front desk can still record cash, UPI and card receipts. WhatsApp actions open a draft for staff review. Optional renewal reminders require member permission and a configured provider. The current app supports one business with shared pricing and multiple branches. Automatic money refunds, statutory accounting and separate franchise tenants are outside this release.
 
 ## Walk through the business tools
 

@@ -486,9 +486,23 @@ export class Classes {
                   {{ p.paidOn }}<br /><small class="mute">{{ location(p.branchId) }}</small>
                 </td>
                 <td>{{ names()[p.memberId] }}</td>
-                <td>{{ p.membershipName }}</td>
+                <td>
+                  {{ p.membershipName }}
+                  @if (p.refundOf) {
+                    <br /><small class="mute"
+                      >Refund of TSZ-{{ p.refundOf }} · {{ p.refundReason }}</small
+                    >
+                  }
+                </td>
                 <td>{{ p.mode }}</td>
-                <td>{{ money(p.amount) }}</td>
+                <td>
+                  {{ money(p.amount) }}
+                  @if (p.refunded) {
+                    <br /><small class="mute">Refunded</small>
+                  } @else if (p.amount > 0 && !p.training) {
+                    <br /><button class="link" (click)="refund(p)">Refund</button>
+                  }
+                </td>
               </tr>
             } @empty {
               <tr>
@@ -655,6 +669,14 @@ export class Ledger {
       await this.api.delete(`/${this.page}/${id}`);
       await this.load();
     }
+  }
+  async refund(p: Payment) {
+    const reason = prompt(
+      `Refund TSZ-${p.id}, ${money(p.amount)}? Return the money yourself (cash, UPI or the Razorpay dashboard). This only records it and removes the days it added. Reason:`,
+    )?.trim();
+    if (!reason) return;
+    await this.api.post(`/payments/${p.id}/refund`, { reason: reason.slice(0, 200) });
+    await this.load();
   }
   async retire(m: Membership) {
     await this.api.put(`/memberships/${m.id}`, { ...m, active: !m.active });

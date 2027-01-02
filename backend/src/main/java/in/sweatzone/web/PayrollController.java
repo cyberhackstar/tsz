@@ -44,7 +44,7 @@ public class PayrollController {
             .collect(Collectors.groupingBy(Payment::getCoachId, Collectors.summingLong(Payment::getAmount)));
         var paid = runs.findByPeriod(period.toString()).stream().collect(Collectors.toMap(PayRun::getTrainerId,p->p));
         return users.findByRoleOrderByName(Role.TRAINER).stream().map(t ->
-            new Statement(t.getId(),t.getName(),sales.getOrDefault(t.getId(),0L),paid.get(t.getId()))).toList();
+            new Statement(t.getId(),t.getName(),Math.max(0L,sales.getOrDefault(t.getId(),0L)),paid.get(t.getId()))).toList();
     }
 
     private void check(YearMonth period) {
@@ -59,7 +59,7 @@ public class PayrollController {
         var trainer = users.lockById(id).filter(u->u.getRole()==Role.TRAINER).orElseThrow(Access::notFound);
         var month = form.period().toString();
         if (runs.existsByTrainerIdAndPeriod(id,month)) throw bad("This month is already posted");
-        long sales = payments.sales(id,form.period().atDay(1),form.period().atEndOfMonth());
+        long sales = Math.max(0L,payments.sales(id,form.period().atDay(1),form.period().atEndOfMonth()));
         if (sales!=form.expectedSales()) throw bad("Collections changed. Reload the preview.");
         long fee = Math.round(sales * (form.rate() / 100.0));
         long total = form.basePay()+fee;

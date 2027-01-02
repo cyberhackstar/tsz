@@ -42,7 +42,7 @@ Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and an independent `RAZORPAY_WEBHOO
 
 A member requests a 30-minute hosted link for an active paid plan. Only one pending link is offered at a time. The backend records its member, reference, price and duration. A signed webhook or member status refresh fetches the provider's current link. The reference, link ID, currency, quoted amount, paid amount and paid status must match. The member lock and receipt key guard retries. Never record a desk receipt for the same online payment. The member can refresh after returning from the hosted checkout.
 
-Before enabling live mode, verify an unpaid link, expiry, a successful test payment, delayed and repeated webhook delivery, the status refresh, exactly one receipt and the resulting expiry. Check provider settlement reports against the ledger. Handle disputes and refunds manually with an audit trail. A refund does not automatically reverse club access.
+Before enabling live mode, verify an unpaid link, expiry, a successful test payment, delayed and repeated webhook delivery, the status refresh, exactly one receipt and the resulting expiry. Check provider settlement reports against the ledger. Return refunded money yourself, then record it under **Payments → Refund**. Recording a refund removes the days that receipt added. Handle disputes manually.
 
 Reference — [Create a standard payment link](https://razorpay.com/docs/api/payments/payment-links/create-standard/), [fetch by ID](https://razorpay.com/docs/api/payments/payment-links/fetch-id-standard/) and [verify webhook signatures](https://razorpay.com/docs/webhooks/validate-test/).
 

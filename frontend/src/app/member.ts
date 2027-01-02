@@ -286,7 +286,13 @@ interface Lift {
                 until {{ p.validUntil }}
               </li>
               <li>
-                <b>Amount paid · {{ money(p.amount) }}</b>
+                <b
+                  >{{ p.refundOf ? 'Refund of TSZ-' + p.refundOf : 'Amount paid' }} ·
+                  {{ money(p.amount) }}</b
+                >
+                @if (p.refunded) {
+                  · Refunded
+                }
               </li>
             </ul>
             <div class="row">
@@ -333,7 +339,9 @@ interface Lift {
               @for (p of payments(); track p.id) {
                 <tr>
                   <td>{{ p.paidOn }}</td>
-                  <td>{{ p.membershipName }}</td>
+                  <td>
+                    {{ p.membershipName }}{{ p.refundOf ? ' · Refund' : p.refunded ? ' · Refunded' : '' }}
+                  </td>
                   <td>{{ p.mode }}</td>
                   <td>{{ money(p.amount) }}</td>
                   <td>{{ p.validUntil }}</td>
