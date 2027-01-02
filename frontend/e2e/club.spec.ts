@@ -434,6 +434,10 @@ test('The owner can inspect a chart and jump straight to a member by phone', asy
   await page.keyboard.press('Control+k');
   await search.press('ArrowDown');
   await expect(search).toHaveAttribute('aria-activedescendant', 'result-1');
+  await search.fill('no matches');
+  await expect(page.getByText('No matching results.')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.keyboard.press('Control+k');
+  await expect(search).toHaveValue('');
 });

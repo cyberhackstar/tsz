@@ -289,8 +289,15 @@ export class Finder {
     void this.router.navigateByUrl('/app/' + row.path);
   }
   key(event: KeyboardEvent) {
+    if (event.isComposing) return;
+    // Search inputs can consume Escape to clear their text before the dialog sees it.
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.close();
+      return;
+    }
     const n = this.results().length;
-    if (!n || event.isComposing) return;
+    if (!n) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       this.choose(this.results()[this.index()]);
