@@ -20,6 +20,16 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/members/{id}")
 @RequiredArgsConstructor
 public class ActivityController {
+    @org.springframework.beans.factory.annotation.Value("${app.self-check-in:false}")
+    private boolean selfCheckIn;
+
+    @GetMapping("/check-in-options")
+    public Map<String, Boolean> options(@PathVariable Long id) {
+        access.member(id);
+        return Map.of("selfCheckIn",selfCheckIn);
+    }
+
+    private final UserRepo users;
     private final AttendanceRepo attendance;
     private final ProgressRepo progress;
     private final LiftRepo lifts;
@@ -38,17 +48,23 @@ public class ActivityController {
     }
 
     @PostMapping("/attendance")
+    @Transactional
     public Attendance checkIn(@PathVariable Long id) {
-        var member = access.member(id);
+        var member = users.lockById(id).orElseThrow(Access::notFound);
+        access.member(id);
         var today = LocalDate.now(clock);
-        if (member.getValidUntil() == null || member.getValidUntil().isBefore(today)) {
-            throw bad("Membership is not active. Renew at the front desk.");
+        if (!member.canAttend(today)) {
+            throw bad("Membership paused or inactive. Check with the front desk.");
+        }
+        if (!selfCheckIn && access.me().getRole() == Role.MEMBER) {
+            throw bad("Show your QR pass to a staff member at the gym");
         }
         if (attendance.existsByMemberIdAndDate(id, today)) {
             throw bad("Already checked in today");
         }
         var visit = new Attendance();
         visit.setMemberId(id);
+        visit.setBranchId(member.getBranchId());
         visit.setDate(today);
         visit.setTime(LocalTime.now(clock).withSecond(0).withNano(0));
         return attendance.save(visit);
@@ -63,6 +79,8 @@ public class ActivityController {
     @PostMapping("/progress")
     public Progress addProgress(@PathVariable Long id, @Valid @RequestBody Measure body) {
         access.member(id);
+        if(body.weightKg()==null && body.chestCm()==null && body.waistCm()==null && body.armCm()==null &&
+                (body.note()==null || body.note().isBlank())) throw bad("Enter a measurement or note");
         var p = new Progress();
         p.setMemberId(id);
         p.setDate(LocalDate.now(clock));

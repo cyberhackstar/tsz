@@ -1,0 +1,279 @@
+<div class="head">
+  <div>
+    <div class="eyebrow">
+      <i></i>{{ owner ? 'Owner' : member ? 'Member' : 'Trainer' }} workspace
+    </div>
+    <h1>
+      @if (owner) {
+        Club <em>overview.</em>
+      } @else {
+        Hello, <em>{{ me().name.split(' ')[0] }}.</em>
+      }
+    </h1>
+  </div>
+  <div class="row">
+    @if (!member) {
+      <a class="btn ghost" routerLink="/app/members"
+        >{{ owner ? 'Manage members' : 'My members' }} <svg lucideArrowUpRight size="17"
+      /></a>
+    }
+    @if (owner) {
+      <a class="btn ghost" routerLink="/app/business"
+        >Business insights <svg lucideArrowUpRight size="17"
+      /></a>
+    }
+    @if (member) {
+      <a class="btn ghost" routerLink="/app/routine"
+        >My rhythm <svg lucideArrowUpRight size="17"
+      /></a>
+    }
+    <a class="btn" routerLink="/app/gate">
+      @if (member) {
+        <svg lucideQrCode size="18" />My gym pass
+      } @else {
+        <svg lucideScanLine size="18" />Scan pass
+      }
+    </a>
+  </div>
+</div>
+@if (failed()) {
+  <div class="panel">
+    Couldn’t load your dashboard. <button class="link" (click)="load()">Try again</button>
+  </div>
+} @else if (!ready()) {
+  <p role="status" class="mute">Loading your day…</p>
+} @else {
+  @if (dashboard(); as d) {
+    @if (d.requests || d.paused || d.rewards) {
+      <a class="panel between review" routerLink="/app/benefits">
+        <div class="row">
+          @if (d.requests) {
+            <span
+              ><b class="gold">{{ d.requests }}</b> pause
+              {{ d.requests === 1 ? 'request' : 'requests' }} to review</span
+            >
+          }
+          @if (d.paused) {
+            <span
+              ><b class="gold">{{ d.paused }}</b> paused today</span
+            >
+          }
+          @if (d.rewards) {
+            <span
+              ><b class="gold">{{ d.rewards }}</b> referral
+              {{ d.rewards === 1 ? 'reward' : 'rewards' }} to review</span
+            >
+          }
+        </div>
+        <span class="link">Member benefits ↗</span>
+      </a>
+    }
+    <div class="metrics owner-metrics">
+      <a routerLink="/app/payments"
+        >Collected this month<strong>{{ money(month()?.income ?? 0) }}</strong
+        ><small
+          >{{ money((month()?.income ?? 0) - (month()?.expense ?? 0)) }} after expenses</small
+        ></a
+      >
+      <a routerLink="/app/members"
+        >Active members<strong>{{ d.activeMembers }}</strong
+        ><small>{{ d.expiringSoon }} due within 7 days</small></a
+      >
+      <a routerLink="/app/gate"
+        >Check-ins today<strong>{{ d.checkInsToday }}</strong
+        ><small>Open scanner ↗</small></a
+      >
+      <a routerLink="/app/leads"
+        >New enquiries<strong>{{ d.newLeads }}</strong
+        ><small>View follow-ups ↗</small></a
+      >
+    </div>
+    <div class="cols">
+      <section class="panel">
+        <div class="between">
+          <h2>Cash flow</h2>
+          <small
+            ><span class="gold">●</span> Income &nbsp; <span class="mute">● Expenses</span></small
+          >
+        </div>
+        <tsz-bars [data]="months()" [monetary]="true" />
+      </section>
+      <section class="panel">
+        <div class="between">
+          <h2>Gym visits</h2>
+          <small class="mute">Last 7 days</small>
+        </div>
+        <tsz-bars [data]="week()" />
+      </section>
+    </div>
+  }
+  @if (!member && !owner) {
+    <div class="metrics">
+      <a routerLink="/app/members"
+        >Assigned members<strong>{{ clients().length }}</strong
+        ><small>View training plans ↗</small></a
+      >
+      <a routerLink="/app/classes"
+        >Upcoming sessions<strong>{{ sessions().length }}</strong
+        ><small>View rosters ↗</small></a
+      >
+      <div>
+        Need follow-up<strong>{{ focus().length }}</strong
+        ><small>Visits or renewals</small>
+      </div>
+    </div>
+  }
+  @if (member) {
+    <div class="cols">
+      <section class="panel pass">
+        <div class="eyebrow">The Sweat Zone &nbsp; / &nbsp; Member</div>
+        <img class="insignia" alt="TSZ by Abhishek" src="tsz.svg" width="90" height="90" />
+        <h2>{{ me().name }}</h2>
+        <div class="serial">TSZ-{{ me().id.toString().padStart(5, '0') }}</div>
+        @if (isPaused(me())) {
+          <p>Paused through {{ shortDate(me().pauseThrough!) }}</p>
+        } @else if (daysLeft(me().validUntil) >= 0) {
+          <p>Active until {{ shortDate(me().validUntil!) }}</p>
+        } @else {
+          <p>Membership inactive</p>
+        }
+        <div class="row">
+          <a class="btn small" routerLink="/app/me/payments"
+            >{{ daysLeft(me().validUntil) <= 7 ? 'Renew membership' : 'View payments'
+            }}<svg lucideArrowRight size="16" /></a
+          ><a class="btn small ghost" routerLink="/app/benefits">My benefits</a>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="between">
+          <h2>Training rhythm</h2>
+          <small class="gold">7 days</small>
+        </div>
+        <strong class="count">{{ visits().length }} <span>visits</span></strong>
+        <div class="days">
+          @for (d of dates; track d) {
+            <div [class.visited]="visits().includes(d)" [title]="shortDate(d)">{{ day(d) }}</div>
+          }
+        </div>
+        <p class="mute">
+          {{
+            isPaused(me())
+              ? 'Entry will resume after your pause.'
+              : checkedIn()
+                ? 'Checked in today'
+                : 'Show your gym pass when you arrive.'
+          }}
+        </p>
+      </section>
+    </div>
+  }
+  <div class="cols">
+    @if (!member) {
+      <section class="panel">
+        <div class="between">
+          <h2>{{ owner ? 'Member follow-ups' : 'Coaching priorities' }}</h2>
+          <a routerLink="/app/members">All members ↗</a>
+        </div>
+        <ul class="list">
+          @for (m of focus().slice(0, 6); track m.id) {
+            <li>
+              <a class="between" [routerLink]="['/app/members', m.id]">
+                <div>
+                  <b>{{ m.name }}</b><br /><small class="mute">{{
+                    m.lastVisit ? 'Last visit ' + shortDate(m.lastVisit) : 'No visits yet'
+                  }}</small>
+                </div>
+                <span [class.bad]="daysLeft(m.validUntil) < 0" class="gold due">{{
+                  daysLeft(m.validUntil) < 0
+                    ? 'Inactive'
+                    : daysLeft(m.validUntil) <= 7
+                      ? 'Due ' + shortDate(m.validUntil!)
+                      : 'No visits in 7 days'
+                }}</span>
+              </a>
+            </li>
+          } @empty {
+            <li class="mute">No missed weeks or renewals due.</li>
+          }
+        </ul>
+      </section>
+    } @else {
+      <section class="panel">
+        <div class="between">
+          <h2>My training</h2>
+          <a routerLink="/app/me/journal">Coaching ↗</a>
+        </div>
+        <ul class="list">
+          @for (w of workouts(); track w.id) {
+            <li>
+              <a class="between" routerLink="/app/me/workout"
+                ><b>{{ w.title }}</b
+                ><small class="gold">{{ w.items.length }} exercises ↗</small></a
+              >
+            </li>
+          } @empty {
+            <li class="mute">Ask your coach for your first plan.</li>
+          }
+        </ul>
+        <div class="row">
+          <a routerLink="/app/me/workout" class="btn small">Log a lift</a
+          ><a class="btn small ghost" routerLink="/app/me/progress">Track progress</a>
+        </div>
+      </section>
+    }
+    <section class="panel">
+      <div class="between">
+        <h2>{{ member ? 'My bookings' : 'Upcoming classes' }}</h2>
+        <a routerLink="/app/classes">Timetable ↗</a>
+      </div>
+      <ul class="list">
+        @for (s of sessions().slice(0, 5); track s.id) {
+          <li>
+            <a class="between" routerLink="/app/classes"
+              ><div>
+                <b>{{ s.name }}</b><br /><small class="mute"
+                  >{{ shortDate(s.date) }} · {{ clockTime(s.startTime) }}</small
+                >
+              </div>
+              <span class="gold">{{
+                member
+                  ? s.waitPosition
+                    ? 'Waiting · ' + s.waitPosition
+                    : 'Confirmed'
+                  : s.booked + ' / ' + s.capacity + ' booked'
+              }}</span>
+            </a>
+          </li>
+        } @empty {
+          <li class="mute">
+            {{
+              member
+                ? 'No bookings yet. Choose a class from the timetable.'
+                : 'No upcoming sessions assigned.'
+            }}
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+  <section class="panel">
+    <div class="between">
+      <h2>Club notices</h2>
+      @if (owner) {
+        <a routerLink="/app/announcements">Manage ↗</a>
+      }
+    </div>
+    <ul class="list">
+      @for (n of notices(); track n.id) {
+        <li>
+          <div class="between">
+            <b>{{ n.title }}</b><small class="mute">{{ shortDate(n.createdOn) }}</small>
+          </div>
+          <p>{{ n.body }}</p>
+        </li>
+      } @empty {
+        <li class="mute">No notices today.</li>
+      }
+    </ul>
+  </section>
+}

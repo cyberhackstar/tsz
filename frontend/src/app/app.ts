@@ -5,6 +5,11 @@ import { Toast } from './core';
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet],
-  template: `<router-outlet />@if (toast.text()) { <div class="toast" role="status">{{ toast.text() }}</div> }`,
+  template: `<router-outlet />
+    @if (toast.text()) {
+      <div class="toast" role="status">{{ toast.text() }}</div>
+    }`,
 })
-export class App { toast = inject(Toast); }
+export class App {
+  toast = inject(Toast);
+}

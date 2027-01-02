@@ -1,0 +1,146 @@
+<div class="head">
+  <div>
+    <div class="eyebrow"><i></i>Owner controls</div>
+    <h1>Club settings<span class="gold">.</span></h1>
+  </div>
+</div>
+@if (data(); as d) {
+  <section class="panel">
+    <h2>Branches</h2>
+    <p class="mute">
+      All locations share pricing and classes. Member receipts follow their home branch. Only pair a
+      terminal after configuring its local gateway.
+    </p>
+    <ul class="list">
+      @for (b of branches(); track b.id) {
+        <li class="between">
+          <div>
+            <b>{{ b.name }}</b> · {{ b.phone }}
+            <p class="mute">{{ b.address }}</p>
+          </div>
+          <div class="row">
+            <button
+              class="btn ghost small"
+              [disabled]="busy()"
+              (click)="set('terminals', b.id, b.name)"
+            >
+              {{ d.paired.includes(b.id) ? 'Rotate key' : 'Pair terminal' }}
+            </button>
+            @if (d.paired.includes(b.id)) {
+              <button
+                class="btn ghost small"
+                [disabled]="busy()"
+                (click)="set('terminals', b.id, b.name, true)"
+              >
+                Revoke
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+    <details>
+      <summary>Add branch</summary>
+      <form #form="ngForm" (ngSubmit)="open(form)" class="fields">
+        <label>Branch name<input name="name" ngModel required maxlength="80" /></label>
+        <label>Public address<input name="address" ngModel required maxlength="200" /></label>
+        <label
+          >Public mobile<input name="phone" type="tel" ngModel required pattern="[6-9][0-9]{9}"
+        /></label>
+        <button class="btn" [disabled]="form.invalid || busy()">Publish branch</button>
+      </form>
+    </details>
+    @if (secret(); as k) {
+      <div class="result" role="status">
+        <b>{{ k.label }}</b>
+        <p>Copy to the trusted gateway now. This value is shown only once.</p>
+        <p class="secret gold">{{ k.value }}</p>
+        <button class="link" (click)="secret.set(null)">Hide permanently</button>
+      </div>
+    }
+  </section>
+  <section class="panel">
+    <div class="between">
+      <h2>Activity log</h2>
+      <select
+        aria-label="Account"
+        [ngModel]="target()"
+        (ngModelChange)="load($event); secret.set(null)"
+      >
+        <option [ngValue]="0">All accounts</option>
+        @for (person of d.actors; track person.id) {
+          <option [ngValue]="person.id">
+            {{ person.name }} · {{ person.role }} #{{ person.id }}
+          </option>
+        }
+      </select>
+    </div>
+    <p class="mute">
+      Last 100 signed-in changes and attempts, in Jaipur time. Select an account to manage access.
+    </p>
+    @if (selected(); as a) {
+      @if (a.role !== 'ADMIN') {
+        <div class="row">
+          <button
+            class="btn ghost small"
+            [disabled]="busy()"
+            (click)="set('sessions', a.id, a.name)"
+          >
+            End all sessions
+          </button>
+          @if (a.role === 'MEMBER') {
+            <button
+              class="btn ghost small"
+              [disabled]="busy()"
+              (click)="set('badges', a.id, a.name)"
+            >
+              Issue badge reference
+            </button>
+            <button
+              class="btn ghost small"
+              [disabled]="busy()"
+              (click)="set('badges', a.id, a.name, true)"
+            >
+              Unlink badge
+            </button>
+          }
+        </div>
+        @if (secret()) {
+          <p class="gold">The new credential is shown above.</p>
+        }
+      }
+    }
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>When</th>
+            <th>Account</th>
+            <th>Action</th>
+            <th>Record</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of d.events; track e.id) {
+            <tr>
+              <td>{{ e.occurredAt.slice(0, 16).replace('T', ' ') }}</td>
+              <td>{{ actorName(e.actorId) }}</td>
+              <td>{{ e.operation }}</td>
+              <td>{{ e.target || '—' }}</td>
+              <td [class.bad]="e.status >= 400">
+                {{ e.status < 400 ? 'Saved' : 'Rejected' }} · {{ e.status }}
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5">No recorded changes yet.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else {
+  <p>Loading controls…</p>
+}

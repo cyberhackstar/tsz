@@ -1,0 +1,282 @@
+<div class="head">
+  <div>
+    <div class="eyebrow"><i></i>Owner workspace</div>
+    <h1>{{ outreach ? 'Follow-ups' : 'Business insights' }}<span class="gold">.</span></h1>
+  </div>
+  <div class="row">
+    <select
+      aria-label="Branch"
+      [ngModel]="branch()"
+      (ngModelChange)="branch.set($event); selected.set(null)"
+    >
+      <option [ngValue]="0">All branches</option>
+      @for (b of report()?.locations; track b.branch.id) {
+        <option [ngValue]="b.branch.id">{{ b.branch.name }}</option>
+      }
+    </select>
+    @if (!outreach) {
+      <select aria-label="Report period" [ngModel]="days()" (ngModelChange)="load($event)">
+        @for (n of [7, 30, 90]; track n) {
+          <option [ngValue]="n">Last {{ n }} days</option>
+        }
+      </select>
+    } @else {
+      <a class="btn ghost" routerLink="/app/leads">All enquiries ↗</a>
+    }
+  </div>
+</div>
+@if (failed()) {
+  <p class="panel">
+    Couldn’t load the report. <button class="link" (click)="load()">Retry</button>
+  </p>
+} @else if (report(); as r) {
+  @if (!outreach) {
+    <div class="stats">
+      <div>
+        Collections<span class="num gold">{{ money(sums().collected) }}</span>
+      </div>
+      <div>
+        Expenses<span class="num">{{ money(sums().spent) }}</span>
+      </div>
+      <div>
+        Net cash<span class="num" [class.bad]="sums().spent > sums().collected">{{
+          money(sums().collected - sums().spent)
+        }}</span>
+      </div>
+      <div>
+        Gym visits<span class="num">{{ sums().visits }}</span>
+      </div>
+    </div>
+    <div class="cols">
+      <section class="panel projection">
+        <div class="eyebrow"><i></i>Next 30 days</div>
+        <h2>Potential renewal collections</h2>
+        <strong class="num">{{ money(projection()) }}</strong>
+        <p>
+          {{ sums().expiring }} memberships end in this window. Their most recent receipts total
+          {{ money(sums().opportunity) }}.
+        </p>
+        <label
+          >Assumed renewal rate <b>{{ rate() }}%</b>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            [ngModel]="rate()"
+            (ngModelChange)="rate.set($event)"
+          />
+        </label>
+        <small>Estimate at past prices. Excludes new sales and members without receipts.</small>
+      </section>
+      <section class="panel">
+        <div class="eyebrow"><i></i>Last {{ days() }} days</div>
+        <h2>From enquiry to payment</h2>
+        @for (
+          step of [
+            { name: 'Enquiries', n: counts().enquiries },
+            { name: 'Enrolled', n: counts().enrolled },
+            { name: 'Paid', n: counts().paid },
+          ];
+          track step.name
+        ) {
+          <div class="between">
+            <span>{{ step.name }}</span><b>{{ step.n }}</b>
+          </div>
+          <progress [value]="step.n" [max]="counts().enquiries || 1"></progress>
+        }
+        <small>Only accounts created from enquiries in this period count toward conversion.</small>
+      </section>
+    </div>
+    <a
+      class="panel between action"
+      routerLink="/app/follow-ups"
+      [queryParams]="branch() ? { branch: branch() } : {}"
+      ><span
+        ><b
+          >{{ due().length }} follow-ups due
+          {{ branch() ? 'at this branch' : 'across the club' }}</b
+        ><br />Review enquiries, missed weeks and expiring plans.</span
+      ><strong>Open queue ↗</strong></a
+    >
+    <div class="panel scroll">
+      <h2>Acquisition channels</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Enquiries</th>
+            <th>Enrolled</th>
+            <th>Paid</th>
+            <th>Conversion</th>
+            <th>Collections</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of funnel(); track c.channel) {
+            <tr>
+              <td>{{ c.channel }}</td>
+              <td>{{ c.enquiries }}</td>
+              <td>{{ c.enrolled }}</td>
+              <td>{{ c.paid }}</td>
+              <td>{{ ((100 * c.paid) / c.enquiries).toFixed(1) }}%</td>
+              <td class="gold">{{ money(c.collected) }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">No enquiries in this period.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="mute">
+        Campaign links use the utm_source tag. Paid counts members with a positive receipt.
+      </p>
+    </div>
+    <div class="panel scroll">
+      <div class="between">
+        <h2>Branch comparison</h2>
+        <a class="link" routerLink="/app/control">Manage branches ↗</a>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Location</th>
+            <th>Active now</th>
+            <th>Visits</th>
+            <th>Collections</th>
+            <th>Expenses</th>
+            <th>Net cash</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of locations(); track l.branch.id) {
+            <tr>
+              <td>{{ l.branch.name }}</td>
+              <td>{{ l.active }}</td>
+              <td>{{ l.visits }}</td>
+              <td>{{ money(l.collected) }}</td>
+              <td>{{ money(l.spent) }}</td>
+              <td>{{ money(l.collected - l.spent) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="between options">
+      <div class="row">
+        <button class="btn small" [class.ghost]="later()" (click)="later.set(false)">
+          Due now · {{ due().length }}
+        </button>
+        <button class="btn small" [class.ghost]="!later()" (click)="later.set(true)">
+          Scheduled · {{ tasks().length - due().length }}
+        </button>
+      </div>
+      <input
+        type="search"
+        placeholder="Name, phone or reason"
+        aria-label="Search follow-ups"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+      />
+    </div>
+    <section class="panel">
+      <ul class="list">
+        @for (t of visible(); track t.audience + t.id) {
+          <li>
+            <div class="between">
+              <div>
+                <small class="gold">{{ t.reason }} · {{ branchName(t.branchId) }}</small>
+                <h3>{{ t.name }}</h3>
+                <span class="mute"
+                  >Due {{ short(t.due) }}
+                  @if (t.value) {
+                    · Last receipt {{ money(t.value) }}
+                  }
+                </span>
+              </div>
+              <div class="row">
+                <a
+                  class="link"
+                  [routerLink]="t.audience === 'MEMBER' ? ['/app/members', t.id] : ['/app/leads']"
+                  >Record ↗</a
+                >
+                <a class="btn ghost small" [href]="'tel:+91' + t.phone">Call</a>
+                <a class="btn ghost small" target="_blank" rel="noopener" [href]="whatsapp(t)"
+                  >WhatsApp</a
+                >
+                <button class="btn small" (click)="edit(t)">
+                  {{ selected() === t ? 'Close' : 'Log contact' }}
+                </button>
+              </div>
+            </div>
+            @if (selected() === t) {
+              <form #f="ngForm" (ngSubmit)="save(t)">
+                <div class="fields">
+                  <label
+                    >Outcome<select name="outcome" [(ngModel)]="log.outcome">
+                      <option value="SPOKE">Spoke</option>
+                      <option value="NO_ANSWER">No answer</option>
+                      <option value="RESCHEDULED">Rescheduled</option>
+                    </select></label
+                  >
+                  <label
+                    >Next call<input
+                      name="next"
+                      type="date"
+                      [min]="tomorrow"
+                      required
+                      [(ngModel)]="log.next"
+                  /></label>
+                  <label
+                    >Private note<input name="note" maxlength="250" [(ngModel)]="log.note"
+                  /></label>
+                  <button class="btn" [disabled]="busy() || f.invalid || log.next < tomorrow">
+                    Save outcome
+                  </button>
+                </div>
+              </form>
+              @for (h of history(); track $index) {
+                <p class="mute">
+                  {{ h.loggedAt.slice(0, 10) }} · {{ h.outcome.replace('_', ' ') }} · {{ h.note }}
+                </p>
+              }
+            } @else if (t.last) {
+              <p class="mute">
+                Last contact · {{ t.last.outcome.replace('_', ' ') }} {{ t.last.note }}
+              </p>
+            }
+          </li>
+        } @empty {
+          <li class="mute">No matching follow-ups.</li>
+        }
+      </ul>
+    </section>
+    @if (dispatch(); as d) {
+      <section class="panel">
+        <div class="between">
+          <h2>WhatsApp automation</h2>
+          <b class="gold">{{ d.enabled ? 'Enabled' : 'Off' }}</b>
+        </div>
+        <p class="mute">
+          Only members who opt in receive an automated reminder three days before expiry. A provider
+          acceptance doesn’t confirm delivery.
+        </p>
+        <ul class="list">
+          @for (item of d.recent; track item.id) {
+            <li class="between">
+              <a [routerLink]="['/app/members', item.memberId]"
+                >Member #{{ item.memberId }} · {{ item.requestedAt.slice(0, 10) }}</a
+              ><b>{{ item.state }}</b>
+            </li>
+          } @empty {
+            <li class="mute">No reminders submitted.</li>
+          }
+        </ul>
+      </section>
+    }
+  }
+} @else {
+  <p role="status">Loading club records…</p>
+}

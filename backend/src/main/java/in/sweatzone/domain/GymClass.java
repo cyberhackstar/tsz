@@ -18,4 +18,6 @@ public class GymClass {
     private LocalTime startTime;
     private int capacity;
     private Long trainerId;
+    @org.hibernate.annotations.ColumnDefault("1")
+    @Column(nullable=false) private long branchId = 1;
 }

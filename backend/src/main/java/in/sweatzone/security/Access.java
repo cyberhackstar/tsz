@@ -17,9 +17,12 @@ public class Access {
         this.users = users;
     }
 
+    public Long currentId() {
+        return Long.valueOf(SecurityContextHolder.getContext().getAuthentication().getName());
+    }
+
     public User me() {
-        var id = Long.valueOf(SecurityContextHolder.getContext().getAuthentication().getName());
-        return users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        return users.findById(currentId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
     /** Admin: any member. Trainer: assigned members. Member: only themselves. */

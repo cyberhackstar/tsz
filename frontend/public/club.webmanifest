@@ -1,0 +1,15 @@
+{
+  "id":"/",
+  "name":"The Sweat Zone by Abhishek",
+  "short_name":"TSZ",
+  "description":"Class bookings, your training plan and digital pass at The Sweat Zone.",
+  "start_url":"/app/home",
+  "display":"standalone",
+  "scope":"/",
+  "background_color":"#0e0e0d",
+  "theme_color":"#0e0e0d",
+  "icons":[
+    {"src":"/club-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/club-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

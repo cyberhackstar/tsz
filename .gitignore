@@ -1,6 +1,12 @@
 .env
+backups/
 backend/target/
 backend/data/
 frontend/node_modules/
 frontend/dist/
 frontend/.angular/
+
+*.dump
+*.dump.sha256
+.env.*
+!.env.example

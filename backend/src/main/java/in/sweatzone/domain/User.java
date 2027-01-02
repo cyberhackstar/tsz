@@ -25,4 +25,23 @@ public class User {
     private LocalDate joinedOn;
     private String goal;
     private Integer heightCm;
+    @org.hibernate.annotations.ColumnDefault("1")
+    @Column(nullable=false) private long branchId = 1;
+    @org.hibernate.annotations.ColumnDefault("3")
+    @Column(nullable=false) private int weeklyGoal = 3;
+    private boolean reminders;
+    private boolean aiConsent;
+    @Column(length=36,unique=true) private String badge;
+    private LocalDate pauseFrom;
+    private LocalDate pauseThrough;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(unique=true,length=36) private String inviteCode;
+
+    public boolean paused(LocalDate date) {
+        return pauseFrom!=null && !date.isBefore(pauseFrom) && !date.isAfter(pauseThrough);
+    }
+
+    public boolean canAttend(LocalDate date) {
+        return active && validUntil!=null && !validUntil.isBefore(date) && !paused(date);
+    }
 }

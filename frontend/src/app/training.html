@@ -1,0 +1,181 @@
+<div class="head">
+  <div>
+    <div class="eyebrow"><i></i>One to one</div>
+    <h1>Personal training<span class="gold">.</span></h1>
+  </div>
+  <button class="btn ghost small" [disabled]="busy()" (click)="load()">Refresh calendar</button>
+</div>
+@if (admin) {
+  <form class="panel" #purchase="ngForm" (ngSubmit)="sell()">
+    <div class="between">
+      <h2>Record a paid pack</h2>
+      @if (selected()) {
+        <a class="link" [routerLink]="['/app/members', selected()]">Member profile ↗</a>
+      }
+    </div>
+    <p class="mute">
+      Only active members with an assigned coach appear here. Packs add private sessions without
+      extending the membership.
+    </p>
+    <div class="fields">
+      <label
+        >Member<select
+          required
+          [ngModel]="selected()"
+          (ngModelChange)="choose($event)"
+          name="member"
+        >
+          <option [ngValue]="0">Choose member</option>
+          @for (m of members(); track m.id) {
+            <option [ngValue]="m.id">{{ m.name }} · #{{ m.id }}</option>
+          }
+        </select></label
+      >
+      <label
+        >Sessions<input
+          type="number"
+          [(ngModel)]="sale.count"
+          min="1"
+          max="100"
+          name="count"
+          required
+      /></label>
+      <label
+        >Pack expiry<input
+          type="date"
+          [min]="today"
+          [(ngModel)]="sale.expiresOn"
+          name="expires"
+          required
+      /></label>
+      <label
+        >Received (₹)<input type="number" min="1" [(ngModel)]="sale.amount" name="amount" required
+      /></label>
+      <label
+        >Method<select name="method" [(ngModel)]="sale.mode">
+          <option>UPI</option>
+          <option>Cash</option>
+          <option>Card</option>
+        </select></label
+      >
+      <button class="btn" [disabled]="busy() || purchase.invalid || !selected()">
+        Record pack
+      </button>
+    </div>
+  </form>
+} @else if (!client) {
+  <form class="panel" #slot="ngForm" (ngSubmit)="publish()">
+    <h2>Offer a private hour</h2>
+    <p class="mute">
+      Assigned members can use their packs to reserve this hour. All times are in Jaipur.
+    </p>
+    <div class="fields">
+      <label
+        >Session date<input
+          required
+          type="date"
+          [min]="today"
+          [max]="latest"
+          name="date"
+          [(ngModel)]="open.date"
+      /></label>
+      <label
+        >Start time<select [(ngModel)]="open.hour" name="hour">
+          @for (h of hours; track h) {
+            <option [ngValue]="h">{{ time(('0' + h).slice(-2) + ':00') }}</option>
+          }
+        </select></label
+      >
+      <button class="btn" [disabled]="busy() || slot.invalid">Publish hour</button>
+    </div>
+  </form>
+}
+@if (client || selected()) {
+  <div class="panel">
+    <div class="hero-line">
+      <div class="num">{{ available() }}</div>
+      <div>
+        <b>Available session credits</b>
+        <p>One credit per hour. Earliest expiry is used first.</p>
+      </div>
+    </div>
+    <ul class="list pack-list">
+      @for (p of packs(); track p.id) {
+        <li class="between">
+          <b>TSZ-{{ p.paymentId }} · {{ p.remaining }} of {{ p.total }} remaining</b
+          ><span class="expiry"
+            >{{ p.expiresOn < today ? 'Expired' : 'Use by' }} {{ p.expiresOn }}</span
+          >
+        </li>
+      } @empty {
+        <li>Speak with the front desk to add a session pack.</li>
+      }
+    </ul>
+  </div>
+}
+<section class="panel">
+  <div class="between">
+    <h2>{{ client ? 'My coach’s calendar' : 'Private sessions' }}</h2>
+    <div class="row">
+      <button class="btn small" [class.ghost]="past()" (click)="past.set(false)">Upcoming</button>
+      <button class="btn small" [class.ghost]="!past()" (click)="past.set(true)">
+        Last 30 days
+      </button>
+    </div>
+  </div>
+  <p class="mute">
+    Each session lasts one hour. Cancel before the start time to restore a credit to its original
+    pack.
+  </p>
+  <ul class="list">
+    @for (s of rows(); track s.id) {
+      <li class="between">
+        <div class="when">
+          <div>
+            <b class="gold">{{ short(s.startsAt.slice(0, 10)) }}</b>
+            <div class="num">{{ time(s.startsAt.slice(11)) }}</div>
+          </div>
+          <div>
+            <b>{{ s.trainer }}</b><small
+              >{{ location(s.branchId) }}
+              @if (s.member) {
+                · {{ s.member }}
+              }
+            </small>
+          </div>
+        </div>
+        <div class="row">
+          <b class="state">{{ s.state.replace('_', ' ') }}</b>
+          @if (client && s.state === 'OPEN') {
+            <button
+              class="btn small"
+              [disabled]="busy() || paused(s) || !valid(s)"
+              (click)="reserve(s)"
+            >
+              {{ paused(s) ? 'Membership paused' : 'Reserve · 1 credit' }}
+            </button>
+          }
+          @if (
+            (!client && s.state === 'OPEN') || (s.state === 'RESERVED' && (!s.started || !client))
+          ) {
+            <button class="btn ghost small" (click)="cancel(s)" [disabled]="busy()">
+              {{ s.state === 'OPEN' ? 'Remove hour' : 'Cancel session' }}
+            </button>
+          }
+          @if (!client && s.state === 'RESERVED' && s.started) {
+            <button class="btn small" [disabled]="busy()" (click)="finish(s, 'COMPLETED')">
+              Completed
+            </button>
+            <button class="btn ghost small" [disabled]="busy()" (click)="finish(s, 'NO_SHOW')">
+              No show
+            </button>
+          }
+        </div>
+      </li>
+    } @empty {
+      <li class="mute">
+        {{ calendar() ? 'No private sessions in this period.' : 'Loading calendar…' }}
+      </li>
+    }
+  </ul>
+</section>

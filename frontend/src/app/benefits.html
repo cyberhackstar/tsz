@@ -1,0 +1,320 @@
+<div class="head">
+  <div>
+    <div class="eyebrow"><i></i>{{ owner ? 'Club management' : 'The Sweat Zone · Jaipur' }}</div>
+    <h1>{{ owner ? 'Member benefits' : 'My benefits' }}<span class="gold">.</span></h1>
+  </div>
+  @if (owner) {
+    <a class="btn ghost" routerLink="/app/leads">Open enquiries ↗</a>
+  } @else {
+    <a class="btn ghost" routerLink="/app/me/payments">Payments & renewals ↗</a>
+  }
+</div>
+@if (error()) {
+  <div class="panel between" role="alert">
+    <span class="bad">{{ error() }}</span>
+    <button class="btn small ghost" [disabled]="busy()" (click)="load()">Reload</button>
+  </div>
+}
+@if (desk(); as d) {
+  <section class="numbers">
+    <div>
+      Awaiting review<strong>{{ awaiting() }}</strong>
+    </div>
+    <div>
+      Rewards ready<strong>{{ ready() }}</strong>
+    </div>
+    <div>
+      Days awarded<strong>{{ granted() }}</strong>
+    </div>
+  </section>
+  <details class="panel">
+    <summary>
+      Club policy
+      <span class="mute"
+        >{{ d.rules.pauseDays }} pause days per year · {{ d.rules.referralDays }} days per
+        referral</span
+      >
+    </summary>
+    <p>
+      Set either allowance to zero to turn it off. New referral terms apply to future enquiries.
+      Pending pauses use the allowance at approval.
+    </p>
+    <form #settings="ngForm" class="fields" (ngSubmit)="settings.valid && save()">
+      <label
+        >Annual pause days<input
+          name="pauses"
+          required
+          min="0"
+          max="90"
+          type="number"
+          [(ngModel)]="draft.pauseDays"
+      /></label>
+      <label
+        >Days per paid referral<input
+          name="referrals"
+          required
+          min="0"
+          max="60"
+          type="number"
+          [(ngModel)]="draft.referralDays"
+      /></label>
+      <button class="btn" [disabled]="busy() || settings.invalid">Save policy</button>
+    </form>
+  </details>
+  <input
+    type="search"
+    class="search"
+    aria-label="Find a member or visitor"
+    placeholder="Find a member or visitor"
+    [ngModel]="search()"
+    (ngModelChange)="search.set($event)"
+  />
+}
+@if (account(); as me) {
+  <section class="invitation panel">
+    <div>
+      <div class="eyebrow"><i></i>Member invitation</div>
+      <h2>Train together<span class="gold">.</span></h2>
+      @if (me.rules.referralDays) {
+        <p>
+          Earn <b class="gold">{{ me.rules.referralDays }} extra days</b> when a friend uses your
+          link, joins the club and pays for a membership. The owner confirms each reward.
+        </p>
+      } @else {
+        <p>Send a friend a personal invitation to visit The Sweat Zone.</p>
+      }
+      @if (!me.eligible) {
+        <p>Invitations are available when your membership is active.</p>
+      } @else if (!link()) {
+        <button class="btn" (click)="issue()" [disabled]="busy()">Create invite link ↗</button>
+      } @else {
+        <input
+          readonly
+          #address
+          [value]="link()"
+          aria-label="Invitation link"
+          (click)="address.select()"
+        />
+        <div class="row">
+          <button class="btn small" (click)="copy(address)">Copy link</button>
+          <a [href]="share()" target="_blank" rel="noopener noreferrer" class="btn small ghost"
+            >WhatsApp ↗</a
+          >
+        </div>
+      }
+      @if (link()) {
+        <button class="link revoke" (click)="revoke()" [disabled]="busy()">Disable link</button>
+      }
+    </div>
+    @if (qr()) {
+      <img width="154" height="154" alt="Scan to request a club visit" [src]="qr()" />
+    }
+  </section>
+  <section class="numbers">
+    <div>
+      Enquiries<strong>{{ me.enquiries }}</strong>
+    </div>
+    <div>
+      Paid joins<strong>{{ me.paid }}</strong>
+    </div>
+    <div>
+      Days earned<strong>{{ me.earned }}</strong>
+    </div>
+  </section>
+}
+@if (account() || desk()) {
+  <div class="cols">
+    @if (account(); as me) {
+      <section class="panel">
+        <h2>Pause membership</h2>
+        @if (!me.validUntil || me.validUntil < today) {
+          <p>Renew your membership to request a pause.</p>
+        } @else if (current().length) {
+          <p>
+            Membership valid through <b>{{ date(me.validUntil) }}</b>. You can request another pause
+            once this one closes.
+          </p>
+        } @else if (!me.rules.pauseDays) {
+          <p>The club isn’t accepting new pause requests.</p>
+        } @else {
+          <p>
+            Choose the first and last days away. Once approved, your membership extends by the same
+            number of days. Entry and bookings stop during the pause.
+          </p>
+          <form #dates="ngForm" (ngSubmit)="dates.valid && request()">
+            <div class="fields">
+              <label
+                >First day away<input
+                  type="date"
+                  name="first"
+                  [min]="today"
+                  [max]="me.validUntil"
+                  [ngModel]="start()"
+                  (ngModelChange)="setStart($event)"
+                  required
+              /></label>
+              <label
+                >Last day away<input
+                  type="date"
+                  name="last"
+                  [min]="start() || today"
+                  [max]="me.validUntil"
+                  [ngModel]="end()"
+                  (ngModelChange)="end.set($event)"
+                  required
+              /></label>
+            </div>
+            <div class="preview" aria-live="polite">
+              <b
+                >{{ left() }} of {{ me.rules.pauseDays }} days left in
+                {{ (start() || today).slice(0, 4) }}</b
+              >
+              @if (expected()) {
+                <span
+                  >{{ amount() }} {{ amount() === 1 ? 'day' : 'days' }} away · New expiry if
+                  approved</span
+                >
+                <strong class="gold">{{ date(expected()) }}</strong>
+              } @else {
+                <span class="bad"
+                  >Choose dates within your allowance and membership, through
+                  {{ date(me.validUntil) }}.</span
+                >
+              }
+            </div>
+            <button class="btn" [disabled]="busy() || dates.invalid || !expected()">
+              Request pause
+            </button>
+          </form>
+          <small
+            >All days count toward the year the pause starts. Check your
+            <a class="link" routerLink="/app/classes">classes</a> and
+            <a class="link" routerLink="/app/training">private sessions</a> for conflicts.</small
+          >
+        }
+      </section>
+    }
+    <section class="panel">
+      <div class="between">
+        <h2>Pause requests</h2>
+        <div class="filter">
+          <button [attr.aria-pressed]="!past()" (click)="past.set(false)">Open</button>
+          <button [attr.aria-pressed]="past()" (click)="past.set(true)">History</button>
+        </div>
+      </div>
+      <ul class="list">
+        @for (r of visible(); track r.pause.id) {
+          <li>
+            <div class="between">
+              @if (owner) {
+                <a class="link" [routerLink]="['/app/members', r.pause.memberId]"
+                  >{{ r.member }} ↗</a
+                >
+              } @else {
+                <b>{{ duration(r.pause) }} {{ duration(r.pause) === 1 ? 'day' : 'days' }} away</b>
+              }
+              <span class="status">{{ label(r.state) }}</span>
+            </div>
+            <div>{{ date(r.pause.startsOn) }} – {{ date(r.pause.endsOn) }}</div>
+            @if (r.state === 'PENDING') {
+              @if (owner) {
+                <div class="row">
+                  <button class="btn small" [disabled]="busy()" (click)="decide(r, 'APPROVED')">
+                    Approve · +{{ duration(r.pause) }}d
+                  </button>
+                  <button
+                    class="btn small ghost"
+                    [disabled]="busy()"
+                    (click)="decide(r, 'DECLINED')"
+                  >
+                    Decline
+                  </button>
+                </div>
+              } @else {
+                <p>You can keep training until the club approves your dates.</p>
+                <button class="btn small ghost" (click)="withdraw(r)" [disabled]="busy()">
+                  Withdraw request
+                </button>
+              }
+            } @else {
+              @if (r.pause.creditedDays) {
+                <small>+{{ r.pause.creditedDays }} membership days</small>
+              }
+              @if (r.state === 'ACTIVE' || r.state === 'SCHEDULED') {
+                @if (owner) {
+                  <button class="btn ghost small" (click)="resume(r)" [disabled]="busy()">
+                    {{ r.state === 'ACTIVE' ? 'Resume today' : 'Cancel pause' }}
+                  </button>
+                } @else {
+                  <p>Contact the front desk to change your return date.</p>
+                }
+              }
+            }
+          </li>
+        } @empty {
+          <li class="mute">
+            {{
+              search()
+                ? 'No matching requests.'
+                : past()
+                  ? 'No past requests.'
+                  : 'No open requests.'
+            }}
+          </li>
+        }
+      </ul>
+    </section>
+    @if (owner) {
+      <section class="panel">
+        <h2>Referrals</h2>
+        @if (revenue()) {
+          <p>
+            <b class="gold">{{ money(revenue()) }}</b> collected on first memberships from referrals
+            since launch. Renewals and training packs are excluded.
+          </p>
+        } @else {
+          <p>
+            Credit days after the visitor pays for a membership. Private sessions don’t qualify.
+          </p>
+        }
+        <ul class="list">
+          @for (r of referrals(); track r.leadId) {
+            <li>
+              <div class="between">
+                <b
+                  ><a [routerLink]="['/app/members', r.inviterId]">{{ r.inviter }}</a> →
+                  {{ r.visitor }}</b
+                ><span class="status">{{ label(r.state) }}</span>
+              </div>
+              @if (r.receipt; as receipt) {
+                <a class="proof" [routerLink]="['/app/members', r.memberId]"
+                  >TSZ-{{ receipt.id }} · {{ receipt.plan }} · {{ money(receipt.amount) }} ·
+                  {{ date(receipt.paidOn) }} ↗</a
+                >
+              }
+              @if (canCredit(r)) {
+                <button class="btn small" [disabled]="busy()" (click)="credit(r)">
+                  Credit {{ r.days }} days
+                </button>
+              } @else if (r.awarded) {
+                <small>+{{ r.days }} days on {{ date(r.awarded) }}</small>
+              } @else {
+                <small>{{ r.days ? r.days + ' days on a paid join' : 'No reward offered' }}</small>
+              }
+            </li>
+          } @empty {
+            <li class="mute">
+              {{
+                search()
+                  ? 'No matching referrals.'
+                  : 'Visits requested through member links will appear here.'
+              }}
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+} @else if (!error()) {
+  <p role="status">Loading benefits…</p>
+}

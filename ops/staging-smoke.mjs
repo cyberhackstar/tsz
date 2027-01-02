@@ -1,0 +1,90 @@
+// Run against a brand new CI database on the same runner. Never log credentials.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+
+const root = 'http://127.0.0.1:18488';
+assert.equal(process.env.GITHUB_ACTIONS, 'true');
+const send = async (token, path, body, method = body ? 'POST' : 'GET', allowed = [200]) => {
+  const response = await fetch(root + '/api/' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000)
+  });
+  assert(allowed.includes(response.status), method+' '+path+' returned '+response.status);
+  if (response.status !== 200) return response.status;
+  const text = await response.text();
+  return text ? JSON.parse(text) : true;
+};
+const login = async (phone, password) => (await send(null,'auth/login',{phone,password})).token;
+async function activate(record) {
+  const temporary = await login(record.user.phone, record.temporaryPassword);
+  return (await send(temporary,'auth/password',{current:record.temporaryPassword,password:randomUUID()})).token;
+}
+
+const shell = await fetch(root+'/app/home');
+assert.match(shell.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
+const html = await shell.text();
+assert(html.includes('<app-root>'));
+const script = html.match(/src="(main-[^"]+\.js)"/)?.[1];
+assert(script);
+assert.match((await fetch(root+'/'+script)).headers.get('content-type'), /javascript/);
+assert.equal((await (await fetch(root+'/club.webmanifest')).json()).short_name,'TSZ');
+await send(null,'business',null,'GET',[401]);
+const owner = await login(process.env.ADMIN_PHONE, process.env.ADMIN_PASSWORD);
+const coach = await send(owner,'trainers',{name:'CI Coach', phone:'9999999982'});
+const trainer = await activate(coach);
+const today = (await send(owner,'business')).today;
+const day = new Date(Date.parse(today)+86400000).toISOString().slice(0,10);
+await send(trainer,'training/slots',{date:day,hour:10});
+const policy=(await send(owner,'benefits/desk')).rules;
+assert.equal(policy.pauseDays,0);
+assert.equal(policy.referralDays,0);
+await send(owner,'benefits/rules',{pauseDays:14,referralDays:7,version:policy.version},'PUT');
+const members=[];
+let invite;
+for (const phone of ['9999999983','9999999984']) {
+  if (members.length===1) invite=(await send(members[0],'benefits/invite',{})).code;
+  await send(null,'public/leads',{name:'CI visitor',phone,goal:'Strength',invite});
+  const lead=(await send(owner,'leads')).find(l=>l.phone===phone);
+  const member=await send(owner,'leads/'+lead.id+'/enrol',{trainerId:coach.user.id});
+  members.push(await activate(member));
+  const receipt={mode:'UPI',membershipId:1,requestId:randomUUID()};
+  const payments=await Promise.all([1,2].map(()=>send(owner,'members/'+member.user.id+'/payments',receipt)));
+  assert.equal(payments[0].id,payments[1].id);
+}
+const first=(await send(owner,'members')).find(m=>m.phone==='9999999983');
+const sale={count:5,mode:'Cash',amount:3000,requestId:randomUUID(),expiresOn:day};
+const packs=await Promise.all([1,2].map(()=>send(owner,'training/packs/'+first.id,sale)));
+assert.equal(packs[0].paymentId,packs[1].paymentId);
+const slot=(await send(members[0],'training')).slots[0];
+const url='training/slots/'+slot.id;
+await send(members[1],url,{},'PUT',[400]);
+await Promise.all([1,2].map(()=>send(members[0],url,{},'PUT')));
+const view=await send(members[0],'training');
+assert.equal(view.packs[0].remaining,4);
+const cancels=await Promise.all([1,2].map(()=>send(members[0],url+'?revision='+view.slots[0].revision,null,'DELETE',[200,400,404])));
+assert.equal(cancels.filter(x=>x===true).length,1);
+assert.equal((await send(members[0],'training')).packs[0].remaining,5);
+assert.equal((await send(owner,'business')).locations[0].collected,5400);
+// Replaying a credit and racing two approval requests must not stack free days.
+const referral=(await send(owner,'benefits/desk')).referrals[0];
+assert.equal(referral.state,'PAID');
+const award='benefits/referrals/'+referral.leadId+'/credit';
+const credits=await Promise.all([1,2].map(()=>send(owner,award,{})));
+assert.equal(credits[0],credits[1]);
+const after=async()=>await send(members[0],'benefits/mine');
+const shifted=n=>new Date(Date.parse(first.validUntil)+86400000*n).toISOString().slice(0,10);
+const earned=await after();
+assert.equal(earned.earned,7);
+assert.equal(earned.validUntil,shifted(7));
+const req=await send(members[0],'benefits/pauses',{startsOn:day,endsOn:day});
+const review='benefits/pauses/'+req.id+'/review';
+await send(trainer,review,{state:'APPROVED'},'POST',[403]);
+const reviews=await Promise.all([1,2].map(()=>send(owner,review,{state:'APPROVED'},'POST',[200,400])));
+assert.equal(reviews.filter(x=>x===true).length,1);
+assert.equal((await after()).validUntil,shifted(8));
+await send(members[0],url,{},'PUT',[400]);
+assert.equal((await send(members[0],'training')).packs[0].remaining,5);
+assert.equal((await send(owner,'business')).locations[0].collected,5400);
+console.log('Production containers passed the exercise with synthetic club records.');

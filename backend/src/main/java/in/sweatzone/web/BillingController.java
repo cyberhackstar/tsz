@@ -22,13 +22,16 @@ public class BillingController {
     private final MembershipRepo memberships;
     private final PaymentRepo payments;
     private final ExpenseRepo expenses;
+    private final PayRunRepo runs;
     private final UserRepo users;
     private final Access access;
+    private final in.sweatzone.billing.PaymentLedger ledger;
     private final Clock clock;
+    private final Locations locations;
 
-    public record MembershipForm(@NotBlank String name, @Min(1) @Max(36) int months, @Min(0) int price, boolean active) {}
-    public record PaymentForm(@NotNull Long membershipId, @NotBlank @Pattern(regexp = "UPI|Cash|Card") String mode) {}
-    public record ExpenseForm(@NotBlank String title, @Min(1) int amount) {}
+    public record MembershipForm(@NotBlank @Size(max=65) String name, @Min(1) @Max(36) int months, @Min(0) int price, boolean active) {}
+    public record PaymentForm(@NotNull Long membershipId, @NotBlank @Pattern(regexp = "UPI|Cash|Card") String mode, @NotNull UUID requestId) {}
+    public record ExpenseForm(@NotBlank @Size(max=160) String title, @Min(1) int amount, Long branchId) {}
 
     @GetMapping("/memberships")
     public List<Membership> memberships() {
@@ -75,18 +78,8 @@ public class BillingController {
         var member = users.lockById(id).filter(u -> u.getRole() == Role.MEMBER).orElseThrow(() -> notFound());
         var plan = memberships.findById(form.membershipId()).filter(Membership::isActive)
             .orElseThrow(() -> bad("Choose an active membership"));
-        var today = LocalDate.now(clock);
-        var from = member.getValidUntil() != null && !member.getValidUntil().isBefore(today)
-            ? member.getValidUntil() : today;
-        member.setValidUntil(from.plusMonths(plan.getMonths()));
-        var payment = new Payment();
-        payment.setMemberId(id);
-        payment.setAmount(plan.getPrice());
-        payment.setMode(form.mode());
-        payment.setMembershipName(plan.getName());
-        payment.setPaidOn(today);
-        payment.setValidUntil(member.getValidUntil());
-        return payments.save(payment);
+        return ledger.record(member,plan.getId(),plan.getName(),plan.getMonths(),plan.getPrice(),
+            form.mode(),"desk_" + form.requestId());
     }
 
     @GetMapping("/expenses")
@@ -100,6 +93,7 @@ public class BillingController {
     public Expense addExpense(@Valid @RequestBody ExpenseForm form) {
         var e = new Expense();
         e.setTitle(form.title());
+        e.setBranchId(locations.check(form.branchId()));
         e.setAmount(form.amount());
         e.setSpentOn(LocalDate.now(clock));
         return expenses.save(e);
@@ -108,6 +102,7 @@ public class BillingController {
     @DeleteMapping("/expenses/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public void deleteExpense(@PathVariable Long id) {
+        if (runs.existsByExpenseId(id)) throw bad("Payroll entries are locked");
         expenses.deleteById(id);
     }
 }

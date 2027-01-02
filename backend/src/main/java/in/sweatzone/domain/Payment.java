@@ -14,9 +14,16 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private Long memberId;
+    private Long membershipId;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(unique=true) private String requestKey;
     private int amount;
     private String mode;
     private String membershipName;
     private LocalDate paidOn;
     private LocalDate validUntil;
+    @org.hibernate.annotations.ColumnDefault("1")
+    @Column(nullable=false) private long branchId = 1;
+    private Long coachId;
+    @org.hibernate.annotations.ColumnDefault("false") private boolean training;
 }
