@@ -29,6 +29,7 @@ public class Bootstrap implements ApplicationRunner {
     private final ProgressRepo progress;
     private final PlanRepo plans;
     private final GymClassRepo classes;
+    private final BookingRepo bookings;
     private final AnnouncementRepo announcements;
     private final PasswordEncoder passwords;
     private final Environment env;
@@ -170,6 +171,19 @@ public class Bootstrap implements ApplicationRunner {
             c.setCapacity(Integer.parseInt(part[2]));
             c.setTrainerId(coach.getId());
             classes.save(c);
+            var previous=today.with(java.time.temporal.TemporalAdjusters.previous(c.getDayOfWeek()));
+            for(int i=1;i<=2;i++) {
+                var booking=new Booking();
+                booking.setClassId(c.getId());
+                booking.setDate(previous);
+                booking.setMemberId(users.findByPhone("900000000"+i).orElseThrow().getId());
+                if(!"HIIT".equals(c.getName()) || i==1) {
+                    booking.setOutcome(i==2 && "Yoga".equals(c.getName())?"ABSENT":"PRESENT");
+                    booking.setMarkedAt(previous.atTime(c.getStartTime()).plusHours(1));
+                    booking.setMarkedBy(coach.getId());
+                }
+                bookings.save(booking);
+            }
         }
         for(int days=1;days<=3;days++) {
             var slot=new Appointment();

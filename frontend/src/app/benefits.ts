@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import qrcode from 'qrcode';
@@ -141,6 +141,9 @@ export class Benefits {
   qr = signal('');
   constructor() {
     this.load();
+  }
+  @HostListener('window:tsz-refresh') reloadUpdates() {
+    if (!this.busy()) this.load();
   }
   async load() {
     this.error.set('');

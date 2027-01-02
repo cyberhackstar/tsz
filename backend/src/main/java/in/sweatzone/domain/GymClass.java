@@ -17,6 +17,7 @@ public class GymClass {
     @Enumerated(EnumType.STRING) private DayOfWeek dayOfWeek;
     private LocalTime startTime;
     private int capacity;
+    @Column(nullable=false) private boolean retired;
     private Long trainerId;
     @org.hibernate.annotations.ColumnDefault("1")
     @Column(nullable=false) private long branchId = 1;

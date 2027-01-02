@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/benefits")
 @RequiredArgsConstructor
 public class BenefitsController {
+    private final Alerts alerts;
     private final Access access;
     private final Clock clock;
     private final UserRepo users;
@@ -137,6 +138,7 @@ public class BenefitsController {
         member.setValidUntil(member.getValidUntil().plusDays(lead.getRewardDays()));
         lead.setRewardedOn(today);
         lead.setRewardExpiry(member.getValidUntil());
+        alerts.send(member.getId(),"Referral reward added",lead.getRewardDays()+" extra days. Membership valid through "+member.getValidUntil()+".","benefits");
         return member.getValidUntil();
     }
 
@@ -204,6 +206,7 @@ public class BenefitsController {
             passes.deleteById(m.getId());
         }
         item.setState(form.state());
+        alerts.send(item.getMemberId(),"Pause "+form.state().toLowerCase(Locale.ROOT),item.getStartsOn()+" to "+item.getEndsOn()+". Review your membership dates.","benefits");
         item.setReviewedBy(access.currentId());
         item.setReviewedOn(today);
     }
@@ -227,6 +230,7 @@ public class BenefitsController {
         m.setValidUntil(revised);
         item.setCreditedDays(used);
         item.setState("RESUMED");
+        alerts.send(m.getId(),"Membership resumed","New expiry · "+revised,"benefits");
         item.setReviewedBy(access.currentId());
         item.setReviewedOn(today);
     }

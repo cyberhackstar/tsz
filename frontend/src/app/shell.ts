@@ -1,3 +1,4 @@
+import { Alerts } from './alerts';
 import { Component, computed, inject, signal, HostListener } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
@@ -80,6 +81,7 @@ const menu: Record<Role, Entry[]> = {
 @Component({
   imports: [
     Finder,
+    Alerts,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -135,7 +137,7 @@ const menu: Record<Role, Entry[]> = {
         <a routerLink="/" aria-label="Public site"><tsz-brand /></a>
         <span class="context">The Sweat Zone &nbsp; / &nbsp; Jaipur</span>
         <div class="row">
-          <span class="mute">{{ date }}</span><tsz-finder [links]="items()" /><button
+          <span class="mute">{{ date }}</span><tsz-finder [links]="items()" /><tsz-alerts /><button
             class="avatar"
             [attr.aria-label]="api.user()?.name + ' account'"
             (click)="more.set(true)"
@@ -355,6 +357,26 @@ const menu: Record<Role, Entry[]> = {
     @media (min-width: 861px) {
       .avatar {
         display: none;
+      }
+    }
+    @media (max-width: 369px) {
+      header.between {
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+      header tsz-brand {
+        --logo: 38px;
+      }
+      header > .row {
+        flex-wrap: nowrap;
+      }
+    }
+    @media (min-width: 861px) and (max-width: 1120px) {
+      header .mute {
+        display: none;
+      }
+      header > .row {
+        gap: 10px;
       }
     }
     @media (max-width: 570px) {

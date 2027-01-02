@@ -1,0 +1,330 @@
+<div class="head">
+  <div>
+    <div class="eyebrow"><i></i>Group classes · Jaipur</div>
+    <h1>Class <em>studio.</em></h1>
+  </div>
+  <div class="row">
+    <button class="btn small ghost" [disabled]="busy()" (click)="load()">
+      <svg lucideRefreshCw size="14" /> Refresh
+    </button>
+    @if (owner) {
+      <button
+        class="btn small"
+        (click)="creating.set(!creating()); editing.set(null); tab.set(0)"
+        [attr.aria-expanded]="creating()"
+        [disabled]="busy()"
+      >
+        <svg lucidePlus size="16" />{{ creating() ? 'Close form' : 'Add class' }}
+      </button>
+    }
+  </div>
+</div>
+@if (failed()) {
+  <div class="panel" role="alert">
+    Couldn’t get the latest timetable. <button class="gold" (click)="load()">Retry</button>
+  </div>
+} @else if (!ready()) {
+  <p role="status">Loading classes…</p>
+} @else {
+  <nav class="tabs class-tabs" aria-label="Class views">
+    @for (name of sections; track name; let i = $index) {
+      <button
+        [attr.aria-pressed]="tab() === i"
+        [class.on]="tab() === i"
+        [disabled]="busy()"
+        (click)="select(i)"
+      >
+        {{ name }}
+      </button>
+    }
+  </nav>
+  @if (owner && creating()) {
+    <form class="panel" #f="ngForm" (ngSubmit)="add(f)">
+      <div class="fields">
+        <label>Class<input name="name" maxlength="80" ngModel required /></label>
+        <label
+          >Day<select name="dayOfWeek" ngModel required>
+            @for (d of days; track d) {
+              <option [value]="d">{{ d.toLowerCase() }}</option>
+            }
+          </select></label
+        >
+        <label>Starts<input name="startTime" type="time" ngModel required /></label>
+        <label
+          >Spots<input name="capacity" type="number" ngModel required min="1" max="200"
+        /></label>
+        <label
+          >Trainer<select name="trainerId" [ngModel]="null">
+            <option [ngValue]="null">None</option>
+            @for (t of trainers(); track t.id) {
+              <option [disabled]="!t.active" [ngValue]="t.id">{{ t.name }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Branch<select name="branchId" [ngModel]="1" required>
+            @for (b of branches(); track b.id) {
+              <option [ngValue]="b.id">{{ b.name }}</option>
+            }
+          </select></label
+        ><button class="btn" [disabled]="f.invalid || busy()">Publish weekly class</button>
+      </div>
+    </form>
+  }
+  @if (branches().length > 1) {
+    <label class="filter"
+      >Branch<select [ngModel]="branch()" (ngModelChange)="branch.set($event); editing.set(null)">
+        <option [ngValue]="0">All branches</option>
+        @for (b of branches(); track b.id) {
+          <option [ngValue]="b.id">{{ b.name }}</option>
+        }
+      </select></label
+    >
+  }
+  @if (tab() === 0) {
+    <section class="feature" aria-label="Upcoming class summary">
+      <div class="eyebrow">Upcoming classes</div>
+      <div class="numbers">
+        <div>
+          <b>{{ sessions().length }}</b>Sessions
+        </div>
+        <div>
+          <b>{{ member ? totals().confirmed : totals().booked }}</b>{{
+            member ? 'My bookings' : 'Reserved'
+          }}
+        </div>
+        <div>
+          <b>{{ member ? totals().queued : totals().waiting }}</b>{{
+            member ? 'My waitlists' : 'Waiting'
+          }}
+        </div>
+      </div>
+    </section>
+    <div class="between legend">
+      <span class="mute">Next date for each weekly class · 60 min</span>
+      @if (!owner) {
+        <button [attr.aria-pressed]="selectedOnly()" (click)="selectedOnly.set(!selectedOnly())">
+          @if (selectedOnly()) {
+            <svg lucideCheck size="15" />
+          }
+          {{ member ? 'My bookings only' : 'I teach' }}
+        </button>
+      }
+    </div>
+    @for (c of sessions(); track c.id) {
+      <article class="panel class-item" [class.mine]="c.mine">
+        <div class="entry">
+          <div class="date">
+            <span class="gold">{{ shortDate(c.date) }}</span><strong>{{
+              clockTime(c.startTime)
+            }}</strong>
+          </div>
+          <div class="topic">
+            <h2>{{ c.name }}</h2>
+            <div class="mute">{{ c.trainer || 'The Sweat Zone' }} · {{ location(c.branchId) }}</div>
+          </div>
+          <div class="capacity">
+            <span
+              ><svg lucideUsers size="15" /> {{ c.capacity - c.booked }} of {{ c.capacity }} spots
+              left</span
+            >
+            <progress [value]="c.booked" [max]="c.capacity" aria-label="Spots filled"></progress>
+            <small class="mute">{{ c.waiting }} waiting</small>
+          </div>
+          @if (member) {
+            <button
+              class="btn small"
+              [class.ghost]="c.mine"
+              [disabled]="busy() || (!c.mine && !!pending(c))"
+              (click)="book(c)"
+            >
+              {{
+                c.mine
+                  ? c.waitPosition
+                    ? 'Leave waitlist'
+                    : 'Cancel booking'
+                  : pending(c) || (c.booked === c.capacity ? 'Join waitlist' : 'Book spot')
+              }}
+            </button>
+          } @else if (owner) {
+            <button
+              class="btn small ghost"
+              [disabled]="busy()"
+              [attr.aria-expanded]="editing()?.id === c.id"
+              (click)="editing.set(editing()?.id === c.id ? null : c); creating.set(false)"
+            >
+              {{ editing()?.id === c.id ? 'Close' : 'Manage' }}
+            </button>
+          }
+        </div>
+        @if (c.mine) {
+          <div class="detail between">
+            <strong class="gold">{{
+              c.waitPosition
+                ? 'Waitlist position ' + c.waitPosition + ' · You move up automatically'
+                : 'Your place is confirmed'
+            }}</strong>
+            @if (!c.waitPosition) {
+              <button class="row" (click)="saveDate(c)">
+                <svg lucideCalendarPlus size="16" />Add to calendar
+              </button>
+            }
+          </div>
+        }
+        @if (c.roster.length) {
+          <details class="detail">
+            <summary>View roster · {{ c.roster.length }}</summary>
+            <div class="row names">
+              @for (name of c.roster; track $index) {
+                <span>{{ name }}</span>
+              }
+            </div>
+          </details>
+        }
+        @if (owner && editing()?.id === c.id) {
+          <form
+            class="detail controls"
+            (ngSubmit)="cancel(c, reason.value, scope.value === 'series')"
+          >
+            <label
+              >Schedule change<select #scope name="scope" ngModel="once" required>
+                <option value="once">Cancel {{ shortDate(c.date) }} only</option>
+                <option value="series">Retire weekly class</option>
+              </select></label
+            >
+            <label
+              >Reason shown in updates<input
+                required
+                #reason
+                name="reason"
+                ngModel
+                maxlength="160"
+                placeholder="e.g. Studio maintenance"
+            /></label>
+            <p class="mute">
+              {{ c.booked + c.waiting }} member bookings and waitlist entries will be released.
+              Members and the assigned coach will see this in Club updates.
+            </p>
+            <button class="btn small" [disabled]="busy() || !reason.value.trim()">
+              {{ scope.value === 'once' ? 'Cancel this date' : 'Retire weekly class' }}
+            </button>
+          </form>
+        }
+      </article>
+    } @empty {
+      <p class="panel mute">
+        {{
+          selectedOnly() ? 'No classes match this filter.' : 'No upcoming sessions for this branch.'
+        }}
+      </p>
+    }
+  } @else if (tab() === 1) {
+    <section class="feature history" aria-label="Attendance summary">
+      <div class="eyebrow">Last 30 days</div>
+      <div class="numbers">
+        <div>
+          <b>{{ stats().rate }}</b>Attendance
+        </div>
+        <div>
+          <b>{{ stats().present }}</b>Present
+        </div>
+        <div>
+          <b>{{ stats().missed }}</b>Missed
+        </div>
+        <div>
+          <b>{{ stats().unmarked }}</b>Unmarked
+        </div>
+      </div>
+    </section>
+    <p class="legend mute">
+      Attendance uses marked places only.
+      {{
+        member
+          ? 'Class attendance is separate from gym entry.'
+          : 'Mark absences after class ends. Select a mark again to clear it.'
+      }}
+    </p>
+    @for (r of registers(); track r.date + '-' + r.classId) {
+      <article class="panel record">
+        <div class="between">
+          <h2>{{ r.name }}</h2>
+          <span class="mute"
+            >{{ shortDate(r.date) }} · {{ clockTime(r.time) }} · {{ location(r.branchId) }}</span
+          >
+        </div>
+        @for (person of r.seats; track person.id) {
+          <div class="between participant">
+            @if (!member) {
+              <strong>{{ person.name }}</strong>
+            }
+            @if (r.editable) {
+              <div class="row">
+                <button
+                  class="choice"
+                  [attr.aria-pressed]="person.outcome === 'PRESENT'"
+                  [disabled]="busy()"
+                  (click)="mark(person, 'PRESENT')"
+                >
+                  Present
+                </button>
+                <button
+                  class="choice absent"
+                  [attr.aria-pressed]="person.outcome === 'ABSENT'"
+                  [disabled]="busy() || !r.ended"
+                  (click)="mark(person, 'ABSENT')"
+                >
+                  Absent
+                </button>
+              </div>
+            } @else {
+              <span
+                [class.gold]="person.outcome === 'PRESENT'"
+                [class.bad]="person.outcome === 'ABSENT'"
+                >{{
+                  person.outcome === 'PRESENT'
+                    ? 'Present'
+                    : person.outcome === 'ABSENT'
+                      ? 'Absent'
+                      : 'Unmarked'
+                }}</span
+              >
+            }
+          </div>
+        }
+        @if (!member) {
+          <small class="mute">{{
+            r.editable
+              ? r.ended
+                ? 'Editable for seven days from class start.'
+                : 'Class in progress'
+              : 'Register closed'
+          }}</small>
+        }
+      </article>
+    } @empty {
+      <p class="panel mute">
+        {{
+          member
+            ? 'Your confirmed bookings appear here once a class starts.'
+            : 'The register opens when a class with bookings begins.'
+        }}
+      </p>
+    }
+  } @else {
+    @for (item of changes(); track $index) {
+      <article class="panel record">
+        <div class="between">
+          <h2>{{ item.name }}</h2>
+          <b class="gold">{{ item.series ? 'Weekly class retired' : 'Date cancelled' }}</b>
+        </div>
+        <span class="mute"
+          >{{ shortDate(item.date) }} · {{ clockTime(item.time) }} · {{ location(item.branchId) }} ·
+          {{ item.affected }} reservations released</span
+        >
+        <p>{{ item.reason }}</p>
+      </article>
+    } @empty {
+      <p class="panel mute">No cancellations for upcoming classes or the last 30 days.</p>
+    }
+  }
+}

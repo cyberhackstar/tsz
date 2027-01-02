@@ -521,4 +521,118 @@ class ClubWorkflowsTest {
         call(owner,get("/api/dashboard"),null).andExpect(jsonPath("$.rewards").value(0));
         call(owner,post(BENEFITS+"/referrals/"+lead.getId()+"/credit"),null).andExpect(status().isBadRequest());
     }
+    @Autowired BookingRepo bookings;
+
+    @Test
+    void cancellingOneDateSkipsAWeekAndRetainsHistoryAndPrivateNotices() throws Exception {
+        var c=classes.findAll().getFirst();
+        c.setCapacity(1);
+        var date=LocalDate.now(clock).plusDays(1);
+        String root="/api/classes/"+c.getId(),url=root+"/booking?date="+date;
+        call(member,put(url),null).andExpect(status().isOk());
+        call(second,put(url+"&waitlist=true"),null).andExpect(status().isOk());
+        var payload=Map.of("date",date,"reason","Studio maintenance","series",false);
+        call(coach,post(root+"/cancel"),payload).andExpect(status().isForbidden());
+        for(int i=0;i<2;i++)call(owner,post(root+"/cancel"),payload).andExpect(status().isOk());
+        assertThat(bookings.findByClassIdAndDateOrderByIdAsc(c.getId(),date)).isEmpty();
+        call(member,put(url),null).andExpect(status().isBadRequest());
+        call(member,put(root+"/booking?date="+date.plusWeeks(1)),null).andExpect(status().isOk());
+        call(member,get("/api/classes/history"),null).andExpect(jsonPath("$.changes").isEmpty());
+        call(coach,get("/api/classes/history"),null).andExpect(jsonPath("$.changes[0].affected").value(2));
+        var publicClub=read(call(null,get("/api/public/club"),null));
+        assertThat(publicClub.toString()).contains(date.plusWeeks(1).toString()).doesNotContain("maintenance");
+        var notices=read(call(second,get("/api/alerts"),null));
+        assertThat(notices.size()).isEqualTo(2);
+        assertThat(notices.get(0).toString()).contains("Studio maintenance").doesNotContain("recipient");
+        var ids=Map.of("ids",List.of(notices.get(0).get("id").asLong()));
+        call(member,put("/api/alerts/read"),ids).andExpect(status().isOk());
+        call(second,get("/api/alerts"),null).andExpect(jsonPath("$[0].seen").value(false));
+        call(second,put("/api/alerts/read"),ids).andExpect(status().isOk());
+        call(second,get("/api/alerts"),null).andExpect(jsonPath("$[0].seen").value(true));
+        call(owner,delete(root),null).andExpect(status().isOk());
+        assertThat(read(call(null,get("/api/public/club"),null)).toString()).doesNotContain(c.getName());
+        assertThat(read(call(member,get("/api/classes/history"),null)).toString()).contains(c.getName());
+    }
+
+    @Test
+    void rollIsCoachScopedMemberPrivateAndResistsStaleWrites() throws Exception {
+        var c=classes.findAll().getFirst();
+        var day=LocalDate.now(clock).minusDays(6);
+        var row=bookings.findByClassIdAndMemberIdAndDate(c.getId(),user(member).getId(),day).orElseThrow();
+        var url="/api/classes/attendance/"+row.getId();
+        var body=Map.of("revision",row.getRevision(),"outcome","ABSENT");
+        call(member,put(url),body).andExpect(status().isForbidden());
+        c.setTrainerId(null);
+        call(coach,put(url),body).andExpect(status().isNotFound());
+        assertThat(read(call(coach,get("/api/classes/history"),null)).toString()).doesNotContain(c.getName());
+        c.setTrainerId(user(coach).getId());
+        call(coach,put(url),body).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        call(owner,put(url),body).andExpect(status().isBadRequest());
+        var history=read(call(member,get("/api/classes/history"),null));
+        assertThat(history.toString()).contains("ABSENT").doesNotContain(user(second).getName());
+        call(owner,put(url),Map.of("revision",1,"outcome","CLEAR")).andExpect(status().isOk());
+        assertThat(row.getOutcome()).isNull();
+        assertThat(row.getMarkedAt()).isNull();
+        row.setDate(day.minusWeeks(1));
+        call(owner,put(url),Map.of("revision",row.getRevision(),"outcome","PRESENT")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void noOverlapsForCoachesOrMembersAndWaitlistsCannotMarkAttendance() throws Exception {
+        var c=classes.findAll().getFirst();
+        c.setCapacity(1);
+        var date=LocalDate.now(clock).plusDays(1);
+        var form=new HashMap<String,Object>(Map.of("name","Cross training","capacity",10,"startTime","06:30",
+            "dayOfWeek",date.getDayOfWeek(),"trainerId",user(coach).getId()));
+        call(owner,post("/api/classes"),form).andExpect(status().isBadRequest());
+        form.remove("trainerId");
+        var other=read(call(owner,post("/api/classes"),form).andExpect(status().isOk())).get("id").asLong();
+        var url="/api/classes/"+c.getId()+"/booking?date="+date;
+        call(member,put(url),null).andExpect(status().isOk());
+        call(member,put("/api/classes/"+other+"/booking?date="+date),null).andExpect(status().isBadRequest());
+        call(second,put(url+"&waitlist=true"),null).andExpect(status().isOk());
+        var upcoming=bookings.findByClassIdAndDateOrderByIdAsc(c.getId(),date);
+        for(int i=0;i<2;i++)call(coach,put("/api/classes/attendance/"+upcoming.get(i).getId()),
+            Map.of("revision",0,"outcome","PRESENT")).andExpect(status().is(i==0?400:404));
+        call(owner,put("/api/users/"+user(member).getId()),Map.of("phone",member,"name","Aarav Sharma","active",false))
+            .andExpect(status().isOk());
+        assertThat(upcoming.get(1).isWaitlisted()).isFalse();
+        call(second,get("/api/alerts"),null).andExpect(jsonPath("$[0].title").value("You’re off the waitlist"));
+    }
+
+
+    @Test
+    void refundCannotRemoveDaysSupportingAFutureReservation() throws Exception {
+        var m=user(member);
+        m.setValidUntil(LocalDate.now(clock));
+        var receipt=read(call(owner,post(path(member)+"/payments"),Map.of("membershipId",memberships.findAll().getFirst().getId(),
+            "mode","Cash","requestId",UUID.randomUUID())).andExpect(status().isOk()));
+        var day=LocalDate.now(clock).plusDays(1);
+        var id=classes.findAll().getFirst().getId();
+        call(member,put("/api/classes/"+id+"/booking?date="+day),null).andExpect(status().isOk());
+        var url="/api/payments/"+receipt.get("id").asLong()+"/refund";
+        call(owner,post(url),Map.of("reason","Correction")).andExpect(status().isBadRequest());
+        assertThat(m.getValidUntil()).isAfter(day);
+        assertThat(payments.findById(receipt.get("id").asLong()).orElseThrow().isRefunded()).isFalse();
+        call(member,delete("/api/classes/"+id+"/booking?date="+day),null).andExpect(status().isOk());
+        call(owner,post(url),Map.of("reason","Correction")).andExpect(status().isOk());
+    }
+
+    @Test
+    void calendarClashesIncludeMidnightButAllowBackToBackHours() throws Exception {
+        var today=LocalDate.now(clock);
+        var first=read(call(owner,post("/api/classes"),Map.of("name","Night workout","capacity",5,
+            "startTime","23:30","dayOfWeek",today.plusDays(1).getDayOfWeek(),"trainerId",user(coach).getId())).andExpect(status().isOk()));
+        call(member,put("/api/classes/"+first.get("id").asLong()+"/booking?date="+today.plusDays(1)),null).andExpect(status().isOk());
+        var form=new HashMap<String,Object>(Map.of("name","Dance","capacity",10,"startTime","00:15",
+            "dayOfWeek",today.plusDays(2).getDayOfWeek(),"trainerId",user(coach).getId()));
+        call(owner,post("/api/classes"),form).andExpect(status().isBadRequest());
+        form.remove("trainerId");
+        var overlap=read(call(owner,post("/api/classes"),form).andExpect(status().isOk()));
+        call(member,put("/api/classes/"+overlap.get("id").asLong()+"/booking?date="+today.plusDays(2)),null).andExpect(status().isBadRequest());
+        form.put("startTime","00:30");
+        form.put("trainerId",user(coach).getId());
+        var next=read(call(owner,post("/api/classes"),form).andExpect(status().isOk()));
+        call(member,put("/api/classes/"+next.get("id").asLong()+"/booking?date="+today.plusDays(2)),null).andExpect(status().isOk());
+    }
 }

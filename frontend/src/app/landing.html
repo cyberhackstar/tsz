@@ -99,47 +99,57 @@
     <div class="eyebrow"><i></i>Training programs</div>
     <div class="between">
       <h2>Find your <em>zone.</em></h2>
-      <p>Choose a program to explore it.</p>
+      <p>Choose an activity to explore it.</p>
     </div>
     <div class="programs">
-      @for (p of programs; track p.name; let i = $index) {
+      @for (p of programs; track p.image; let i = $index) {
         <button
           type="button"
-          [attr.aria-expanded]="selected() === i"
-          (click)="selected.set(selected() === i ? null : i)"
+          class="program-card"
+          aria-haspopup="dialog"
+          [attr.aria-controls]="'activity-' + p.image"
+          (click)="sheet.showModal()"
         >
-          <div [class]="'program-photo ' + p.image"></div>
-          <span class="number">0{{ i + 1 }}</span>
-          <span class="program-name"
-            >{{ p.name }}<small>{{ p.tags }}</small></span
-          >
-          <svg lucideArrowUpRight />
+          <span [class]="'program-photo ' + p.image" aria-hidden="true"></span>
+          <span class="number" aria-hidden="true">0{{ i + 1 }}</span>
+          <span class="program-name">{{ p.name }}</span>
+          <svg lucideArrowUpRight size="18" aria-hidden="true" />
         </button>
+        <dialog
+          #sheet
+          class="activity-sheet"
+          [id]="'activity-' + p.image"
+          [attr.aria-labelledby]="'name-' + p.image"
+          (click)="closeBackdrop($event, sheet)"
+        >
+          <article>
+            <div class="activity-portrait">
+              <span [class]="'program-photo ' + p.image" aria-hidden="true"></span>
+            </div>
+            <div class="about-program">
+              <div class="eyebrow"><i></i>{{ p.category }}</div>
+              <h3 [id]="'name-' + p.image">{{ p.name }}</h3>
+              <p>{{ p.detail }}</p>
+              <button
+                type="button"
+                class="btn interest"
+                (click)="sheet.close(); go('visit', $event, p.name)"
+              >
+                Ask about {{ p.name }}<svg lucideArrowRight size="18" />
+              </button>
+            </div>
+            <button
+              type="button"
+              aria-label="Close activity"
+              class="close-activity"
+              (click)="sheet.close()"
+            >
+              <svg lucideX size="19" />
+            </button>
+          </article>
+        </dialog>
       }
     </div>
-    @if (selected() !== null) {
-      @let p = programs[selected()!];
-      <div class="between about-program">
-        <p>{{ p.detail }}</p>
-        <button class="btn" (click)="go('visit', $event, p.name)">
-          Ask about {{ p.name }} <svg lucideArrowRight size="18" />
-        </button>
-      </div>
-    }
-    <!-- Temporary pictures cut from the club flyer. Replace images/flyer/ with real club photos. -->
-    <ul class="activities" aria-label="Activities at the club">
-      @for (a of activities; track a[0]) {
-        <li>
-          <img
-            [src]="'images/flyer/' + a[0] + '.webp'"
-            alt=""
-            width="224"
-            height="224"
-            loading="lazy"
-          />{{ a[1] }}
-        </li>
-      }
-    </ul>
   </section>
   <section id="schedule" class="schedule">
     <div class="wrap block">

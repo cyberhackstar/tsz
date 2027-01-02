@@ -25,9 +25,9 @@ test('Home fits common screens and submits a visit through to enrolment', async 
       width,
     );
   }
-  await page.getByRole('button', { name: /Mind & body/ }).click();
-  await page.getByRole('button', { name: /Ask about Mind/ }).click();
-  await expect(page.locator('[name="goal"]')).toHaveValue('Mind & body');
+  await page.getByRole('button', { name: 'Yoga', exact: true }).click();
+  await page.getByRole('button', { name: /Ask about Yoga/ }).click();
+  await expect(page.locator('[name="goal"]')).toHaveValue('Yoga');
   await page.getByLabel('Your name').fill('Demo Visitor');
   await page.getByLabel('Mobile number').fill('9888812345');
   await page.getByRole('button', { name: 'Request a visit' }).click();
@@ -440,4 +440,124 @@ test('The owner can inspect a chart and jump straight to a member by phone', asy
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.keyboard.press('Control+k');
   await expect(search).toHaveValue('');
+});
+
+test('Class calendar, one-date cancellation, private updates and next weekly slot', async ({
+  page,
+}) => {
+  await signIn(page, member);
+  await page.goto('/app/classes');
+  const yoga = page.locator('article.class-item').filter({ hasText: 'Yoga' });
+  const original = await yoga.locator('.date span').innerText();
+  await yoga.getByText('Book spot').click();
+  await expect(yoga.getByText('Your place is confirmed')).toBeVisible();
+  const file = page.waitForEvent('download');
+  await yoga.getByText('Add to calendar').click();
+  const download = await file;
+  const { readFile } = await import('node:fs/promises');
+  const contents = await readFile(await download.path(), 'utf8');
+  expect(contents).toContain('SUMMARY:Yoga · The Sweat Zone');
+  expect(contents).toMatch(/DTSTART:\d{8}T003000Z\r\nDTEND:\d{8}T013000Z/);
+  expect(contents).not.toContain('Aarav');
+  await signIn(page, owner);
+  await page.goto('/app/classes');
+  await yoga.getByText('Manage').click();
+  await yoga.getByLabel('Reason shown in updates').fill('Studio maintenance');
+  await yoga.getByRole('button', { name: 'Cancel this date' }).click();
+  await expect(yoga.locator('.date span')).not.toHaveText(original);
+  await page.locator('.class-tabs').getByText('Changes').click();
+  await expect(page.locator('article.record')).toContainText('Studio maintenance');
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signIn(page, member);
+  const bell = page.getByRole('button', { name: 'Club updates' });
+  await bell.click();
+  const inbox = page.getByRole('dialog', { name: 'Club updates' });
+  await inbox.getByRole('button', { name: /Studio maintenance/ }).click();
+  await expect(yoga.locator('.date span')).not.toHaveText(original);
+  await expect(yoga.getByText('Book spot')).toBeVisible();
+  await yoga.getByText('Book spot').click();
+  await expect(yoga.getByText('Your place is confirmed')).toBeVisible();
+  await yoga.getByText('Cancel booking').click();
+  await expect(yoga.getByText('Book spot')).toBeVisible();
+  await bell.click();
+  await inbox.getByText('Mark all shown as read').click();
+  await expect(inbox.getByText(/· 0 unread/)).toBeVisible();
+  await page.reload();
+  await bell.click();
+  await expect(inbox.getByText(/· 0 unread/)).toBeVisible();
+});
+
+test('Trainer keeps an attendance register after class and the member sees only their own results', async ({
+  page,
+}) => {
+  await signIn(page, trainer);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/app/classes');
+  await page.locator('.class-tabs').getByText('Attendance').click();
+  const yoga = page.locator('article.record').filter({ hasText: 'Yoga' });
+  const row = yoga.locator('.participant').filter({ hasText: 'Aarav Sharma' });
+  await row.getByText('Absent').click();
+  await expect(row.getByText('Absent')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await page.locator('.class-tabs').getByText('Attendance').click();
+  await expect(row.getByText('Absent')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(320);
+  await signIn(page, member);
+  await page.goto('/app/classes');
+  await page.getByText('My history').click();
+  await expect(yoga.getByText('Absent')).toBeVisible();
+  await expect(page.getByText('Priya Meena')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Present', exact: true })).toHaveCount(0);
+});
+
+test('Every activity has a single portrait and a visit enquiry for its own discipline', async ({
+  page,
+}) => {
+  const photos = new Set<string>();
+  page.on('response', (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path.startsWith('/images/club-') && r.ok()) photos.add(path);
+  });
+  await page.setViewportSize({ width: 353, height: 768 });
+  await page.goto('/');
+  const cards = page.locator('#programs .program-card');
+  await expect(cards).toHaveCount(8);
+  await expect(page.locator('#programs img[src*="flyer"]')).toHaveCount(0);
+  const names = [
+    'Weight training',
+    'Group sessions',
+    'Yoga',
+    'Zumba & aerobics',
+    'HIIT',
+    'Core workout',
+    'Body flexibility',
+    'Open area',
+  ];
+  for (const [i, name] of names.entries()) {
+    const card = cards.nth(i);
+    await expect(card).toHaveAccessibleName(name);
+    await card.click();
+    const sheet = page.getByRole('dialog', { name, exact: true });
+    await expect(sheet.getByRole('heading')).toHaveText(name);
+    await expect(sheet.locator('p')).toBeVisible();
+    if (i === 0) {
+      await page.keyboard.press('Escape');
+      await expect(card).toBeFocused();
+      await card.press('Enter');
+    }
+    await sheet.getByRole('button', { name: 'Ask about ' + name }).click();
+    await expect(page.locator('select[name=goal]')).toHaveValue(name);
+    await expect(sheet).toHaveCount(0);
+  }
+  expect([...photos].sort()).toEqual(['/images/club-movement.webp', '/images/club-training.webp']);
+  for (const width of [320, 353, 390, 768, 990, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    expect(
+      await cards.evaluateAll((els) =>
+        els.every(
+          (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+        ),
+      ),
+    ).toBe(true);
+  }
 });

@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/training")
 @RequiredArgsConstructor
 public class TrainingController {
+    private final Alerts alerts;
+    private final ClassChangeRepo changes;
     private final UserRepo users;
     private final PaymentRepo payments;
     private final SessionPackRepo packs;
@@ -116,8 +118,12 @@ public class TrainingController {
         var start=form.date().atTime(form.hour(),0);
         var now=LocalDateTime.now(clock);
         if(!start.isAfter(now) || start.isAfter(now.plusDays(90))) throw bad("Choose a future hour within 90 days");
-        if(classes.findAll().stream().anyMatch(c->trainer.getId().equals(c.getTrainerId())
-            && overlaps(c.getDayOfWeek(),c.getStartTime(),start))) throw bad("This hour overlaps a group class");
+        for (var c:classes.findByRetiredFalse()) {
+            if (!trainer.getId().equals(c.getTrainerId()) || !overlaps(c.getDayOfWeek(),c.getStartTime(),start)) continue;
+            var day=start.toLocalDate();
+            if (c.getDayOfWeek()!=start.getDayOfWeek()) day=start.getHour()==0?day.minusDays(1):day.plusDays(1);
+            if (!changes.existsByClassIdAndSessionDate(c.getId(),day)) throw bad("This hour overlaps a group class");
+        }
         var slot=new Appointment();
         slot.setTrainerId(trainer.getId());
         slot.setBranchId(trainer.getBranchId());
@@ -157,6 +163,7 @@ public class TrainingController {
         slot.setPackId(credit.getId());
         slot.setMemberId(m.getId());
         slot.setState("RESERVED");
+        alerts.send(slot.getTrainerId(),"Personal session booked",m.getName()+" · "+start.toLocalDate()+" at "+start.toLocalTime()+" IST","training");
     }
 
     @DeleteMapping("/slots/{id}")
@@ -176,6 +183,9 @@ public class TrainingController {
         users.lockById(slot.getMemberId()).orElseThrow(Access::notFound);
         var pack=packs.findById(slot.getPackId()).orElseThrow(Access::notFound);
         pack.setRemaining(pack.getRemaining()+1);
+        boolean client=viewer.getRole()==Role.MEMBER;
+        alerts.send(client?slot.getTrainerId():slot.getMemberId(),"Personal session cancelled",
+            slot.getStartsAt().toLocalDate()+" at "+slot.getStartsAt().toLocalTime()+" IST. Session credit returned.","training");
         if(viewer.getRole()!=Role.MEMBER) appointments.delete(slot);
         else {
             slot.setState("OPEN");

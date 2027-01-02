@@ -67,6 +67,33 @@ const cancels=await Promise.all([1,2].map(()=>send(members[0],url+'?revision='+v
 assert.equal(cancels.filter(x=>x===true).length,1);
 assert.equal((await send(members[0],'training')).packs[0].remaining,5);
 assert.equal((await send(owner,'business')).locations[0].collected,5400);
+// Two members compete for one actual PostgreSQL seat. The winner may vary.
+const classDate=new Date(Date.parse(today)+3*86400000).toISOString().slice(0,10);
+const dayOfWeek=new Date(classDate+'T12:00Z').toLocaleString('en-US',{weekday:'long',timeZone:'UTC'}).toUpperCase();
+const group=await send(owner,'classes',{name:'CI Conditioning',dayOfWeek,startTime:'14:30',capacity:1,trainerId:coach.user.id});
+const key='classes/'+group.id, seat=key+'/booking?date='+classDate;
+const results=await Promise.all(members.map(m=>send(m,seat,{},'PUT',[200,400])));
+assert.equal(results.filter(v=>v===true).length,1);
+const winner=members[results.indexOf(true)],next=members[results.indexOf(400)];
+await send(next,seat+'&waitlist=true',{},'PUT');
+assert.equal((await send(next,'classes'))[0].waitPosition,1);
+assert.equal((await send(next,'classes'))[0].roster.length,0);
+await Promise.all([1,2].map(()=>send(winner,seat,null,'DELETE')));
+assert.equal((await send(next,'classes'))[0].waitPosition,0);
+const promoted=(await send(next,'alerts')).filter(n=>n.title.includes('off the waitlist'));
+assert.equal(promoted.length,1);
+await send(winner,'alerts/read',{ids:[promoted[0].id]},'PUT');
+assert.equal((await send(next,'alerts')).find(n=>n.id===promoted[0].id).seen,false);
+const payload={date:classDate,reason:'Studio maintenance',series:false};
+await send(trainer,key+'/cancel',payload,'POST',[403]);
+await Promise.all([1,2].map(()=>send(owner,key+'/cancel',payload)));
+assert.equal((await send(next,'alerts')).filter(n=>n.title==='Class cancelled').length,1);
+assert.equal((await send(trainer,'classes/history')).changes[0].affected,1);
+assert.equal((await send(next,'classes/history')).changes.length,0);
+assert.equal((await send(null,'public/club')).sessions[0].date,new Date(Date.parse(classDate)+7*86400000).toISOString().slice(0,10));
+await send(next,seat,{},'PUT',[400]);
+console.log('One last seat, one promotion, one cancellation. The next weekly date is open.');
+
 // Replaying a credit and racing two approval requests must not stack free days.
 const referral=(await send(owner,'benefits/desk')).referrals[0];
 assert.equal(referral.state,'PAID');

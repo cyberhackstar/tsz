@@ -31,32 +31,60 @@ interface Club {
 }
 const programs = [
   {
-    name: 'Strength',
-    tags: 'Weight training · Core workout',
-    image: 'strength',
+    name: 'Weight training',
+    category: 'Strength',
+    image: 'weight',
     detail:
-      'Learn the lifts, work through a strength plan and record your sets, reps and personal bests.',
+      'Learn the main lifts with a coach, build a strength plan and track your sets, reps and personal bests.',
   },
   {
-    name: 'Group fitness',
-    tags: 'Zumba · Aerobics',
+    name: 'Group sessions',
+    category: 'Group fitness',
     image: 'group',
     detail:
-      'Move to the beat with a group. Check the timetable for Zumba and aerobics, then reserve a spot from your member account.',
+      'Train alongside other members in a coach-led session. Check the weekly timetable for your next class.',
   },
   {
-    name: 'Mind & body',
-    tags: 'Yoga · Flexibility',
+    name: 'Yoga',
+    category: 'Mind & body',
     image: 'yoga',
     detail:
-      'Make space for slower movement. Explore yoga and flexibility work and ask the team which session suits you.',
+      'Move through guided poses, practise balance and make time for breathwork in a group session.',
   },
   {
-    name: 'Conditioning',
-    tags: 'HIIT · Open area',
-    image: 'conditioning',
+    name: 'Zumba & aerobics',
+    category: 'Group fitness',
+    image: 'zumba',
     detail:
-      'Alternate bursts of effort with recovery. Talk to a coach about HIIT sessions and training in our open area.',
+      'Follow the music through dance steps and aerobic intervals. Ask about the next group session when you visit.',
+  },
+  {
+    name: 'HIIT',
+    category: 'Conditioning',
+    image: 'hiit',
+    detail:
+      'Alternate short bursts of work with recovery. Meet the coach and find out how the next circuit is structured.',
+  },
+  {
+    name: 'Core workout',
+    category: 'Strength',
+    image: 'core',
+    detail:
+      'Work on trunk stability with planks, carries and controlled movements. Ask a trainer how to fit core work into your routine.',
+  },
+  {
+    name: 'Body flexibility',
+    category: 'Mind & body',
+    image: 'flexibility',
+    detail:
+      'Explore guided stretching and mobility drills. Ask a coach for a warm-up or cooldown to pair with your training.',
+  },
+  {
+    name: 'Open area',
+    category: 'Conditioning',
+    image: 'open',
+    detail:
+      'Take your training outdoors. Visit the open practice area and ask which conditioning drills and sports sessions are available.',
   },
 ];
 @Component({
@@ -113,19 +141,11 @@ export class Landing {
     ['visit', 'Visit us'],
   ];
   programs = programs;
-  activities = [
-    ['weight', 'Weight training'],
-    ['group', 'Group sessions'],
-    ['yoga', 'Yoga'],
-    ['zumba', 'Zumba & aerobics'],
-    ['hiit', 'HIIT'],
-    ['core', 'Core workout'],
-    ['flexibility', 'Body flexibility'],
-    ['open', 'Open area'],
-  ] as const;
+  closeBackdrop(event: MouseEvent, sheet: HTMLDialogElement) {
+    if (event.target === sheet) sheet.close();
+  }
   active = signal('home');
   menu = signal(false);
-  selected = signal<number | null>(null);
   club = signal<Club | null>(null);
   branchId = signal(1);
   location = computed(() => this.club()?.branches.find((b) => b.id === this.branchId()));
@@ -165,6 +185,7 @@ export class Landing {
     'Build muscle',
     'Lose weight',
     'Family membership',
+    ...new Set(programs.map((p) => p.category)),
     ...programs.map((p) => p.name),
   ];
   private inviteParam = new URLSearchParams(location.search).get('invite') ?? '';
