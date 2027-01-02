@@ -320,79 +320,190 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(12px, 1.25vw, 22px);
 }
-.programs button {
+.program-card {
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  width: 100%;
   text-align: left;
   background: #151411;
-  aspect-ratio: 0.745;
-  padding: clamp(16px, 1.8vw, 32px);
+  aspect-ratio: 4/5;
+  padding: clamp(16px, 1.45vw, 26px);
   display: flex;
   justify-content: space-between;
   flex-direction: column;
-  border-radius: 14px;
-  border: 1px solid #fff2;
+  border-radius: 15px;
+  border: 1px solid #efdeb22e;
   transition: border-color 0.3s;
 }
 .program-photo,
-.programs button:before {
+.program-card::before {
   position: absolute;
   inset: 0;
+}
+.program-photo {
+  background-image: url('/images/club-training.webp');
+  background-size: 202% 202%;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+}
+.program-photo:is(.hiit, .core, .flexibility, .open) {
+  background-image: url('/images/club-movement.webp');
+}
+.program-photo:is(.group, .core) {
+  background-position: 100% 0;
+}
+.program-photo:is(.yoga, .flexibility) {
+  background-position: 0 100%;
+}
+.program-photo:is(.zumba, .open) {
+  background-position: 100% 100%;
+}
+.program-card .program-photo {
   z-index: -2;
-  background: url(/images/programs.webp) 0 0/200% 200% no-repeat;
-  width: 134%;
-  left: -17%;
-  filter: sepia(0.32);
-  transition: transform 0.55s;
+  transition: background-size 0.55s;
+  filter: saturate(0.8);
 }
-.program-photo.group {
-  background-position: right top;
-}
-.program-photo.yoga {
-  background-position: left bottom;
-}
-.program-photo.conditioning {
-  background-position: right bottom;
-}
-.programs button:before {
+.program-card::before {
   content: '';
-  background: linear-gradient(0deg, #070603fc, transparent 65%, #0008);
   z-index: -1;
+  background: linear-gradient(
+    0deg,
+    #080704fa,
+    rgba(9, 8, 6, 0.72) 14%,
+    transparent 48%,
+    transparent 75%,
+    #05040350
+  );
 }
-.programs button:hover .program-photo,
-.programs button[aria-expanded='true'] .program-photo {
-  transform: scale(1.055);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .program-card:hover .program-photo {
+    background-size: 211% 211%;
+  }
 }
-.programs button[aria-expanded='true'],
-.programs button:hover {
+.program-card:is(:hover, :focus-visible) {
   border-color: var(--gold);
 }
-.programs svg {
+.program-card svg,
+.close-activity {
   position: absolute;
-  right: 20px;
-  top: 20px;
-  color: #fff;
-  width: 39px;
-  height: 39px;
-  padding: 9px;
+  right: 16px;
+  top: 16px;
+  border: 1px solid #fff5;
   border-radius: 50%;
-  border: 1px solid #fff7;
-  background: #1114;
-  transition: background 0.25s;
+  background: #10100e73;
+  color: #fff;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  transition: background 0.2s;
 }
-.programs button:is(:hover, [aria-expanded='true']) svg {
+.program-card:is(:hover, :focus-visible) svg,
+.close-activity:hover {
   background: var(--gold);
   color: var(--bg);
   border-color: var(--gold);
 }
-.number {
+.program-card .number {
   font-size: 12px;
-  letter-spacing: 0.18em;
-  color: var(--gold);
-  font-weight: 750;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #f6d692;
+  text-shadow: 0 1px 5px #120b00;
 }
-.program-name,
+.program-name {
+  font: 800 clamp(23px, 2.17vw, 41px)/1.08 var(--d);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.activity-sheet {
+  width: min(790px, 92vw);
+  max-width: none;
+  max-height: 88svh;
+  padding: 0;
+  margin: auto;
+  background: #151411;
+  border: 1px solid #b496555e;
+  color: var(--ink);
+  border-radius: 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 22px 80px #0008;
+}
+.activity-sheet::backdrop {
+  background: #070605c4;
+  backdrop-filter: blur(8px);
+}
+html:has(.activity-sheet[open]) {
+  overflow: hidden;
+}
+.activity-sheet article {
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+  align-items: center;
+  position: relative;
+}
+.activity-portrait {
+  width: 100%;
+  aspect-ratio: 4/5;
+  position: relative;
+  overflow: hidden;
+  border-radius: 0 12px 12px 0;
+}
+.about-program {
+  padding: 44px clamp(24px, 3vw, 50px);
+}
+.about-program h3 {
+  font-size: clamp(36px, 4.4vw, 57px);
+  text-transform: uppercase;
+  margin: 18px 0;
+}
+.about-program p {
+  font-size: 15px;
+}
+.about-program .btn {
+  margin-top: 25px;
+}
+.close-activity {
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 740px) {
+  .activity-sheet {
+    width: min(420px, 92vw);
+    max-height: 92svh;
+  }
+  .activity-sheet article {
+    display: block;
+  }
+  .activity-portrait {
+    border-radius: 0;
+    aspect-ratio: unset;
+    height: min(72vw, 36svh);
+    mask-image: linear-gradient(#000 66%, transparent);
+  }
+  .activity-portrait .program-photo {
+    display: block;
+    aspect-ratio: 4/5;
+    top: 0;
+    bottom: auto;
+  }
+  .about-program {
+    padding: 0 22px 24px;
+  }
+  .about-program h3 {
+    margin: 12px 0;
+  }
+  .about-program p {
+    font-size: 14px;
+  }
+  .about-program .btn {
+    width: 100%;
+    margin-top: 18px;
+    font-size: 13px;
+  }
+}
 .session h3,
 .plan-price span,
 .landing form h3,
@@ -401,7 +512,6 @@
   text-transform: uppercase;
   letter-spacing: -0.01em;
 }
-.program-name small,
 .plan-price small {
   display: block;
   margin-top: 9px;
@@ -410,12 +520,6 @@
   text-transform: none;
   letter-spacing: normal;
 }
-.about-program {
-  margin-top: 28px;
-  border-left: 1px solid var(--gold);
-  padding: 5px 0 5px 24px;
-}
-.about-program p,
 .membership p {
   max-width: 48ch;
 }
@@ -655,16 +759,11 @@
   .programs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .programs button {
-    aspect-ratio: 0.99;
-    padding: 22px;
-  }
-  .program-photo {
-    width: 100%;
-    left: 0;
+  .program-card {
+    padding: 20px;
   }
   .program-name {
-    font-size: 34px;
+    font-size: clamp(27px, 4.25vw, 38px);
   }
   .hero p {
     max-width: 34ch;
@@ -692,8 +791,7 @@
     grid-template-columns: 1fr;
     gap: 40px;
   }
-  .membership p,
-  .about-program p {
+  .membership p {
     max-width: 100%;
   }
   .ribbon {
@@ -833,19 +931,18 @@
   .programs {
     gap: 10px;
   }
-  .programs button {
-    aspect-ratio: 0.7;
-    padding: 14px;
+  .program-card {
+    padding: clamp(10px, 3.2vw, 18px);
+    border-radius: 12px;
   }
-  .program-photo {
-    width: 143%;
-    left: -21.5%;
+  .program-card .number {
+    font-size: 10px;
   }
-  .programs svg {
-    width: 30px;
-    height: 30px;
+  .program-card svg {
+    width: 28px;
+    height: 28px;
     top: 10px;
-    right: 11px;
+    right: 10px;
     padding: 6px;
   }
   .plan-price img {
@@ -856,11 +953,7 @@
     gap: 16px;
   }
   .program-name {
-    font-size: clamp(22px, 5.4vw, 33px);
-  }
-  .program-name small {
-    font-size: 11px;
-    min-height: 31px;
+    font-size: clamp(19px, 5.25vw, 31px);
   }
   .block > .between {
     margin-bottom: 26px;
@@ -927,30 +1020,5 @@
       opacity: 0;
       translate: 0 12px;
     }
-  }
-}
-
-.activities {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin: 36px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.activities li {
-  display: grid;
-  gap: 8px;
-  font-size: 14px;
-}
-.activities img {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-  object-fit: cover;
-}
-@media (max-width: 560px) {
-  .activities {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

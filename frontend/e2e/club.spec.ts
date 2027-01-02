@@ -25,9 +25,9 @@ test('Home fits common screens and submits a visit through to enrolment', async 
       width,
     );
   }
-  await page.getByRole('button', { name: /Mind & body/ }).click();
-  await page.getByRole('button', { name: /Ask about Mind/ }).click();
-  await expect(page.locator('[name="goal"]')).toHaveValue('Mind & body');
+  await page.getByRole('button', { name: 'Yoga', exact: true }).click();
+  await page.getByRole('button', { name: /Ask about Yoga/ }).click();
+  await expect(page.locator('[name="goal"]')).toHaveValue('Yoga');
   await page.getByLabel('Your name').fill('Demo Visitor');
   await page.getByLabel('Mobile number').fill('9888812345');
   await page.getByRole('button', { name: 'Request a visit' }).click();
@@ -508,4 +508,56 @@ test('Trainer keeps an attendance register after class and the member sees only 
   await expect(yoga.getByText('Absent')).toBeVisible();
   await expect(page.getByText('Priya Meena')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Present', exact: true })).toHaveCount(0);
+});
+
+test('Every activity has a single portrait and a visit enquiry for its own discipline', async ({
+  page,
+}) => {
+  const photos = new Set<string>();
+  page.on('response', (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path.startsWith('/images/club-') && r.ok()) photos.add(path);
+  });
+  await page.setViewportSize({ width: 353, height: 768 });
+  await page.goto('/');
+  const cards = page.locator('#programs .program-card');
+  await expect(cards).toHaveCount(8);
+  await expect(page.locator('#programs img[src*="flyer"]')).toHaveCount(0);
+  const names = [
+    'Weight training',
+    'Group sessions',
+    'Yoga',
+    'Zumba & aerobics',
+    'HIIT',
+    'Core workout',
+    'Body flexibility',
+    'Open area',
+  ];
+  for (const [i, name] of names.entries()) {
+    const card = cards.nth(i);
+    await expect(card).toHaveAccessibleName(name);
+    await card.click();
+    const sheet = page.getByRole('dialog', { name, exact: true });
+    await expect(sheet.getByRole('heading')).toHaveText(name);
+    await expect(sheet.locator('p')).toBeVisible();
+    if (i === 0) {
+      await page.keyboard.press('Escape');
+      await expect(card).toBeFocused();
+      await card.press('Enter');
+    }
+    await sheet.getByRole('button', { name: 'Ask about ' + name }).click();
+    await expect(page.locator('select[name=goal]')).toHaveValue(name);
+    await expect(sheet).toHaveCount(0);
+  }
+  expect([...photos].sort()).toEqual(['/images/club-movement.webp', '/images/club-training.webp']);
+  for (const width of [320, 353, 390, 768, 990, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    expect(
+      await cards.evaluateAll((els) =>
+        els.every(
+          (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+        ),
+      ),
+    ).toBe(true);
+  }
 });
