@@ -176,7 +176,7 @@ function read<T>(key: string): T | null {
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const api = inject(Api);
   const toast = inject(Toast);
-  const login = req.url.endsWith('/auth/login');
+  const login = req.url.endsWith('/auth/login') || req.url.includes('/auth/otp');
   const session = api.token;
   const isPublic = req.url.startsWith('/api/public/');
   const withToken =
