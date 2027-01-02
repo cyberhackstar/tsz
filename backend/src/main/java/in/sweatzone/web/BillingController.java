@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class BillingController {
+    private final MembershipDesk desk;
     private final MembershipRepo memberships;
     private final PaymentRepo payments;
     private final ExpenseRepo expenses;
@@ -30,7 +31,7 @@ public class BillingController {
     private final Locations locations;
 
     public record MembershipForm(@NotBlank @Size(max=65) String name, @Min(1) @Max(36) int months, @Min(0) int price, boolean active) {}
-    public record PaymentForm(@NotNull Long membershipId, @NotBlank @Pattern(regexp = "UPI|Cash|Card") String mode, @NotNull UUID requestId) {}
+    public record PaymentForm(@NotNull Long membershipId, @NotBlank @Pattern(regexp = "UPI|Cash|Card") String mode, @NotNull UUID requestId, Long revision, Integer quotedPrice, Integer quotedMonths, LocalDate start) {}
     public record RefundForm(@NotBlank @Size(max=200) String reason) {}
     public record ExpenseForm(@NotBlank @Size(max=160) String title, @Min(1) int amount, Long branchId) {}
 
@@ -73,14 +74,32 @@ public class BillingController {
     }
 
     @PostMapping("/members/{id}/payments")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','TRAINER')")
     @Transactional
     public Payment pay(@PathVariable Long id, @Valid @RequestBody PaymentForm form) {
-        var member = users.lockById(id).filter(u -> u.getRole() == Role.MEMBER).orElseThrow(() -> notFound());
-        var plan = memberships.findById(form.membershipId()).filter(Membership::isActive)
+        var member = desk.lockMember(id,true);
+        var plan = memberships.lockById(form.membershipId()).filter(Membership::isActive)
             .orElseThrow(() -> bad("Choose an active membership"));
+        if (payments.findByRequestKey("desk_" + form.requestId()).isEmpty()) {
+            desk.available(member);
+            if (access.me().getRole()==Role.TRAINER && form.revision()==null)
+                throw bad("Refresh the member record before accepting payment.");
+            if (form.start()!=null) {
+                var today=LocalDate.now(clock);
+                if (access.me().getRole()!=Role.ADMIN && !access.me().isEditDates())
+                    throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                        "The owner must grant date access to schedule activation.");
+                if (form.start().isBefore(today) || form.start().getYear()>9996 ||
+                        (member.getValidUntil()!=null && !member.getValidUntil().isBefore(today)))
+                    throw bad("Choose today or later for a new or expired membership.");
+            }
+            if (form.revision()!=null) desk.checkRevision(member.getMembershipRevision(),form.revision());
+            if ((form.quotedPrice()!=null && form.quotedPrice()!=plan.getPrice())
+                || (form.quotedMonths()!=null && form.quotedMonths()!=plan.getMonths()))
+                throw bad("Plan terms have changed. Reload before recording this payment.");
+        }
         return ledger.record(member,plan.getId(),plan.getName(),plan.getMonths(),plan.getPrice(),
-            form.mode(),"desk_" + form.requestId());
+            form.mode(),"desk_" + form.requestId(),form.start());
     }
 
     @PostMapping("/payments/{id}/refund")

@@ -83,7 +83,7 @@
           >{{ money((month()?.income ?? 0) - (month()?.expense ?? 0)) }} after expenses</small
         ></a
       >
-      <a routerLink="/app/members"
+      <a routerLink="/app/renewals"
         >Active members<strong>{{ d.activeMembers }}</strong
         ><small>{{ d.expiringSoon }} due within 7 days</small></a
       >
@@ -140,6 +140,8 @@
         <div class="serial">TSZ-{{ me().id.toString().padStart(5, '0') }}</div>
         @if (isPaused(me())) {
           <p>Paused through {{ shortDate(me().pauseThrough!) }}</p>
+        } @else if (upcoming(me())) {
+          <p>Membership starts {{ shortDate(me().validFrom!) }}</p>
         } @else if (daysLeft(me().validUntil) >= 0) {
           <p>Active until {{ shortDate(me().validUntil!) }}</p>
         } @else {

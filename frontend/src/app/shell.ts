@@ -46,6 +46,7 @@ const menu: Record<Role, Entry[]> = {
   ADMIN: [
     home,
     members,
+    ['renewals', 'Renewal desk', LucideCalendarClock],
     scan,
     ['business', 'Business insights', LucideChartNoAxesCombined],
     ['follow-ups', 'Follow-ups', LucideListChecks],

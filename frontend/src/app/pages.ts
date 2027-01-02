@@ -1,4 +1,5 @@
-import { Branch, isPaused } from './core';
+import { IntakeFields } from './intake';
+import { Branch, isPaused, upcoming } from './core';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -18,10 +19,87 @@ import { Plans } from './plans';
 type Form = { value: any; reset(): void };
 /** Members list for owner and trainers; the same component lists trainers for the owner. */
 @Component({
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, IntakeFields],
+  styles: [
+    `
+      .coach-access [role='switch'] {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 40px;
+      }
+      .coach-access [role='switch']::after {
+        content: '';
+        display: block;
+        min-width: 27px;
+        height: 15px;
+        border-radius: 20px;
+        background: radial-gradient(circle at 7px, #dbdad4 5px, transparent 6px), #474641;
+      }
+      .coach-access [aria-checked='true']::after {
+        background: radial-gradient(circle at 20px, #161512 5px, transparent 6px), var(--gold);
+      }
+      .coach-access [aria-checked='true'] {
+        border-color: #8f7442;
+        color: var(--gold);
+      }
+      @media (max-width: 1100px) {
+        .coach-access table,
+        .coach-access tbody {
+          display: block;
+          white-space: normal;
+        }
+        .coach-access thead {
+          display: none;
+        }
+        .coach-access tr {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 8px;
+          align-items: center;
+          padding: 6px 0;
+        }
+        .coach-access tr + tr {
+          margin-top: 18px;
+          padding-top: 22px;
+          border-top: 1px solid var(--line);
+        }
+        .coach-access td {
+          padding: 0;
+          min-width: 0;
+          border: 0;
+          overflow-wrap: anywhere;
+        }
+        .coach-access td:nth-child(3)::after {
+          content: ' assigned';
+        }
+        .coach-access td:nth-child(2),
+        .coach-access td:nth-child(4) {
+          text-align: right;
+        }
+        .coach-access td:nth-child(n + 5) {
+          grid-column: 1/-1;
+          margin-top: 6px;
+        }
+        .coach-access td:nth-child(6) {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .coach-access td:first-child b {
+          font-size: 18px;
+        }
+        .coach-access [role='switch'] {
+          min-height: 44px;
+        }
+      }
+    `,
+  ],
   template: ` <div class="head">
       <h1>{{ trainersPage ? 'Trainers' : 'Members' }}</h1>
       @if (admin) {
+        <a routerLink="/app/renewals" class="btn ghost">Renewal desk</a>
         <button class="btn" (click)="adding.set(!adding())">
           {{ adding() ? 'Close' : trainersPage ? 'Add trainer' : 'Add member' }}
         </button>
@@ -34,7 +112,7 @@ type Form = { value: any; reset(): void };
       </p>
     }
     @if (adding()) {
-      <form class="panel" #f="ngForm" (ngSubmit)="add(f)">
+      <form class="panel" #f="ngForm" (ngSubmit)="add(f, profile)">
         <div class="fields">
           <label>Name<input name="name" ngModel required /></label>
           <label
@@ -58,12 +136,23 @@ type Form = { value: any; reset(): void };
             >
             <label>Goal<input name="goal" ngModel /></label>
           }
-          <button class="btn" [disabled]="f.invalid">Create account</button>
         </div>
+        <tsz-intake
+          #profile
+          [hidden]="trainersPage"
+          [style.display]="trainersPage ? 'none' : null"
+        />
+        <button class="btn" [disabled]="f.invalid || profile.invalid() || saving()">
+          Create account
+        </button>
       </form>
     }
     @if (trainersPage) {
-      <div class="panel scroll">
+      <p class="mute">
+        Membership access applies only to assigned members. Blocking a trainer switches both
+        permissions off.
+      </p>
+      <div class="panel scroll coach-access">
         <table>
           <thead>
             <tr>
@@ -71,6 +160,7 @@ type Form = { value: any; reset(): void };
               <th>Mobile</th>
               <th>Members</th>
               <th>Account</th>
+              <th>Membership access</th>
               <th></th>
             </tr>
           </thead>
@@ -84,6 +174,30 @@ type Form = { value: any; reset(): void };
                 <td>{{ t.members }}</td>
                 <td>{{ t.active ? 'Active' : 'Blocked' }}</td>
                 <td>
+                  <div style="display:grid;gap:7px;justify-items:stretch">
+                    <button
+                      type="button"
+                      class="btn ghost small"
+                      role="switch"
+                      [attr.aria-checked]="!!t.editDates"
+                      [disabled]="!t.active || saving()"
+                      (click)="grant(t, 'editDates')"
+                    >
+                      Edit dates · {{ t.editDates ? 'On' : 'Off' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn ghost small"
+                      role="switch"
+                      [attr.aria-checked]="!!t.takePayments"
+                      [disabled]="!t.active || saving()"
+                      (click)="grant(t, 'takePayments')"
+                    >
+                      Offline payments · {{ t.takePayments ? 'On' : 'Off' }}
+                    </button>
+                  </div>
+                </td>
+                <td>
                   <button class="btn ghost small" (click)="toggle(t)">
                     {{ t.active ? 'Block' : 'Unblock' }}
                   </button>
@@ -92,7 +206,7 @@ type Form = { value: any; reset(): void };
               </tr>
             } @empty {
               <tr>
-                <td colspan="5" class="mute">No trainers yet.</td>
+                <td colspan="6" class="mute">No trainers yet.</td>
               </tr>
             }
           </tbody>
@@ -127,6 +241,7 @@ type Form = { value: any; reset(): void };
         >
           <option value="all">Everyone</option>
           <option value="active">Active</option>
+          <option value="future">Upcoming</option>
           <option value="paused">Paused</option>
           <option value="soon">Ending soon</option>
           <option value="due">Not active</option>
@@ -159,15 +274,22 @@ type Form = { value: any; reset(): void };
                 <td>{{ m.goal }}</td>
                 <td [class.bad]="days(m) < 0" [class.gold]="days(m) >= 0 && days(m) <= 7">
                   {{ m.active ? m.validUntil || 'Not paid yet' : 'Blocked' }}
+                  @if (m.active && upcoming(m)) {
+                    <br /><small>Starts {{ m.validFrom }}</small>
+                  }
                   @if (m.active && isPaused(m)) {
                     <br /><small class="gold">Paused through {{ m.pauseThrough }}</small>
                   }
                 </td>
                 @if (admin) {
                   <td>
-                    <a class="btn ghost small" target="_blank" rel="noopener" [href]="remind(m)"
-                      >WhatsApp</a
-                    >
+                    @if (m.active && m.reminders && m.validUntil) {
+                      <a class="btn ghost small" target="_blank" rel="noopener" [href]="remind(m)"
+                        >WhatsApp</a
+                      >
+                    } @else {
+                      <a class="link" [routerLink]="['/app/members', m.id]">Profile</a>
+                    }
                   </td>
                 }
               </tr>
@@ -183,6 +305,30 @@ type Form = { value: any; reset(): void };
 })
 export class People {
   isPaused = isPaused;
+  upcoming = upcoming;
+  saving = signal(false);
+  async grant(t: Trainer, key: 'takePayments' | 'editDates') {
+    if (
+      this.saving() ||
+      !confirm(
+        `${t[key] ? 'Remove' : 'Grant'} ${key === 'editDates' ? 'membership date' : 'offline payment'} access for ${t.name}?`,
+      )
+    )
+      return;
+    this.saving.set(true);
+    try {
+      await this.api.put('/membership-desk/trainers/' + t.id, {
+        editDates: t.editDates,
+        takePayments: t.takePayments,
+        revision: t.accessRevision,
+        [key]: !t[key],
+      });
+      this.toast.show('Membership access updated.');
+    } finally {
+      this.saving.set(false);
+      await this.load();
+    }
+  }
   branches = signal<Branch[]>([]);
   branchFilter = signal(0);
   location = (id: number) => this.branches().find((b) => b.id === id)?.name;
@@ -207,11 +353,13 @@ export class People {
         f = this.filter();
       return (
         (f === 'all' ||
-          (f === 'paused'
-            ? m.active && isPaused(m)
-            : f === 'due'
-              ? d < 0
-              : !isPaused(m) && d >= 0 && (f !== 'soon' || d <= 7))) &&
+          (f === 'future'
+            ? m.active && upcoming(m)
+            : f === 'paused'
+              ? m.active && isPaused(m)
+              : f === 'due'
+                ? d < 0
+                : !upcoming(m) && !isPaused(m) && d >= 0 && (f !== 'soon' || d <= 7))) &&
         (!this.branchFilter() || m.branchId === this.branchFilter()) &&
         (m.name + m.phone).toLowerCase().includes(this.query().toLowerCase())
       );
@@ -224,10 +372,21 @@ export class People {
     this.trainers.set(await this.api.get<Trainer[]>('/trainers'));
     if (!this.trainersPage) this.members.set(await this.api.get<User[]>('/members'));
   }
-  async add(f: Form) {
-    this.created.set(await this.api.post(this.trainersPage ? '/trainers' : '/members', f.value));
-    this.adding.set(false);
-    await this.load();
+  async add(f: Form, profile: IntakeFields) {
+    if (this.saving() || profile.invalid()) return;
+    this.saving.set(true);
+    try {
+      this.created.set(
+        await this.api.post(
+          this.trainersPage ? '/trainers' : '/members',
+          this.trainersPage ? f.value : { ...f.value, intake: profile.value() },
+        ),
+      );
+      this.adding.set(false);
+      await this.load();
+    } finally {
+      this.saving.set(false);
+    }
   }
   async toggle(t: Trainer) {
     await this.api.put(`/users/${t.id}`, { name: t.name, phone: t.phone, active: !t.active });

@@ -28,7 +28,7 @@ Use **Pricing** to publish or retire plans. New installations start with the fly
 
 1. Keep the original Compose project name, database credentials, JWT secret and volume. Record the currently deployed image tags. Stop writes before the final backup. Do not run `docker compose down -v`.
 2. Run `./ops/backup.sh "$HOME/private-backups/tsz"` with the original database running. Test restoration in a separate, empty PostgreSQL database. Confirm the restored tables belong to the original TSZ schema. Check the owner, membership, payment and attendance counts.
-3. For a verified pre-Flyway TSZ database only, set `BASELINE_EXISTING_TSZ=true` for the first startup against the restored copy. Flyway records version 1 and applies versions 2 through 8. Verify sign-in, an existing member, a lead and historical receipts. Never baseline an unknown database.
+3. For a verified pre-Flyway TSZ database only, set `BASELINE_EXISTING_TSZ=true` for the first startup against the restored copy. Flyway records version 1 and applies versions 2 through 9. Verify sign-in, an existing member, a lead and historical receipts. Never baseline an unknown database.
 4. Repeat on the intended database during maintenance. Return the variable to false and recreate the backend. Check for schema validation errors and compare the counts before reopening writes.
 5. On failure, keep writes stopped, preserve the failed database, restore the backup into a separate database and point the previous app release at that restored copy. Verify the original data before reopening access.
 
@@ -38,7 +38,27 @@ The backup helper uses a private file, checks the archive directory with pg_rest
 
 ## Upgrading an existing Flyway installation
 
-V8 adds workout snapshots, logged sets and feedback. Existing plans and lift entries are unchanged. Test the upgrade against a restored copy first. After the previous application stops writing, start the new backend and confirm that Flyway reaches version 8 before switching the frontend. Keep the baseline flag off for a database with Flyway history. Verify a draft across two signed-in devices, one completed lift, one review, and assignment changes. Confirm the restored copy also contains the original exercise and the actual logged set.
+V9 adds membership start dates, desk permissions, history, member preferences and the reminder queue. Existing start dates are unknown and stay empty. Historical receipt operators are not inferred. All new permissions and opt-ins default to off. V8 adds workout snapshots, logged sets and feedback. Existing plans and lift entries are unchanged. Test the upgrade against a restored copy first. After the previous application stops writing, start the new backend and confirm that Flyway reaches version 9 before switching the frontend. Keep the baseline flag off for a database with Flyway history. Verify a draft across two signed-in devices, one completed lift, one review, and assignment changes. Confirm the restored copy also contains the original exercise and the actual logged set.
+
+Check a synthetic account after migration. Grant a trainer date access, change a period, check the owner history and revoke access without signing the trainer out. Test a desk receipt on a new member and verify one receipt in both the ledger and history. Confirm that prior prices, expiry dates and plans are unchanged. Older versions cannot audit new entries, so stop writes and restore the pre-upgrade backup if a rollback is needed.
+
+## Renewal delivery
+
+The owner can immediately post private in-app reminders without an external service. Individual email, SMS and WhatsApp drafts open in the operator’s device apps for opted-in members. The operator reviews and sends those manually. The separate automated WhatsApp workflow retains its provider configuration. External delivery costs and quotas depend on the provider.
+
+The demo profile always disables SMTP, even if sender credentials are present. For server-side email, use an approved sender account that supports authenticated SMTP submission with STARTTLS. Configure these variables in the deployment environment and recreate the backend container. Keep the credentials out of source control. Leave the sender values empty to disable dispatch.
+
+| Variable | Value |
+| --- | --- |
+| `TSZ_SMTP_HOST` | Provider submission host |
+| `TSZ_SMTP_PORT` | STARTTLS port, normally `587` |
+| `TSZ_SMTP_USER` | Authenticated mailbox or provider login |
+| `TSZ_SMTP_PASSWORD` | Provider SMTP credential or app password |
+| `TSZ_SMTP_FROM` | Approved sender address |
+
+Test against a controlled mailbox before using client addresses. Confirm the owner preview and check the inbox separately. The worker submits one email per member and rechecks the stored address, consent, account status, expiry and request day just before handoff. A duplicate for the same member, channel, expiry and Kolkata day is skipped. A public enquiry by itself grants no delivery permission.
+
+**Messages** shows the most recent 50 requests. POSTED is an in-app alert. QUEUED awaits processing. ACCEPTED means the SMTP server accepted the handoff. Inbox delivery can still fail. SKIPPED indicates changed details or a stale day. CHECK identifies an in-progress or uncertain attempt. Verify a persistent CHECK in the provider’s delivery log before considering manual contact. There is no automatic retry after a potentially successful handoff. Drafts sent from a personal device are outside this log.
 
 ## Optional online renewals
 

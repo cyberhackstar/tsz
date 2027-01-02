@@ -10,6 +10,13 @@ import lombok.*;
 @Getter
 @Setter
 public class Lead {
+    @Column(length=254) private String email;
+    @org.hibernate.annotations.ColumnDefault("false") private boolean emailOptIn;
+    @org.hibernate.annotations.ColumnDefault("false") private boolean smsOptIn;
+    @Column(length=32) private String foodChoice;
+    @Column(length=32) private String experience;
+    private Integer starterDays;
+    @Column(length=32) private String starterState;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

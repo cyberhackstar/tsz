@@ -17,6 +17,7 @@ import {
   User,
   Trainer,
   isPaused,
+  upcoming,
 } from './core';
 
 type Outcome = 'PRESENT' | 'ABSENT' | null;
@@ -94,9 +95,11 @@ export class Classes {
   pending = (c: GymClass) =>
     isPaused(this.profile(), c.date)
       ? 'Membership paused'
-      : (this.profile().validUntil ?? '') < c.date
-        ? 'Renew to book'
-        : '';
+      : upcoming(this.profile(), c.date)
+        ? 'Before membership starts'
+        : (this.profile().validUntil ?? '') < c.date
+          ? 'Renew to book'
+          : '';
   stats = computed(() => {
     const seats = this.registers().flatMap((c) => c.seats);
     const present = seats.filter((s) => s.outcome === 'PRESENT').length;

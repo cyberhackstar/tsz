@@ -98,7 +98,7 @@ public class RenewalController {
         if ("paid".equals(status)) {
             if (link.path("amount_paid").asLong(-1) != renewal.getRupees()*100L) throw bad("Amount mismatch");
             var payment = ledger.record(member,renewal.getMembershipId(),renewal.getPlanName(),renewal.getMonths(),
-                renewal.getRupees(),"Razorpay",renewal.getReference());
+                renewal.getRupees(),"Razorpay",renewal.getReference(),null);
             renewal.setPaymentId(payment.getId());
         } else if (!"created".equals(status) && !"expired".equals(status) && !"cancelled".equals(status)) {
             throw bad("Payment pending review. Contact the front desk.");

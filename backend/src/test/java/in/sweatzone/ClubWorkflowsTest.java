@@ -758,4 +758,165 @@ class ClubWorkflowsTest {
         call(owner,get(root+"?memberId="+id),null).andExpect(jsonPath("$.stats.loggedSets").value(1))
             .andExpect(jsonPath("$.stats.volumeKg").value(0.0));
     }
+
+    @Test
+    void demoNeverEnablesOutboundRenewalEmailEvenWithAConfiguredSender() {
+        var env=new org.springframework.mock.env.MockEnvironment();
+        env.setActiveProfiles("demo");
+        var sender=new in.sweatzone.integrations.RenewalMail(env,"smtp.example.test",587,"test","mock","desk@example.test");
+        assertThat(sender.enabled()).isFalse();
+        assertThatThrownBy(()->sender.send("member@example.test",LocalDate.now(clock)))
+            .isInstanceOf(IllegalStateException.class);
+    }
+
+    @MockitoBean in.sweatzone.integrations.RenewalMail mail;
+    @Autowired in.sweatzone.integrations.RenewalDelivery delivery;
+    @Autowired RenewalNoticeRepo notices;
+
+    @Test
+    void ownerCanDelegateDatesAndReceiptsIndependentlyAndRevokeDuringLogin() throws Exception {
+        var m=user(member);
+        String grant="/api/membership-desk/trainers/"+user(coach).getId();
+        String root="/api/membership-desk/members/";
+        String edit=root+m.getId();
+        String history="/api/membership-desk/history?target="+m.getId();
+        var expiry=m.getValidUntil();
+        var dates=Map.of("revision",0,"start",LocalDate.now(clock),"end",expiry.plusDays(4),"reason","Transfer from paper register");
+        var pay=Map.of("membershipId",memberships.findAll().getFirst().getId(),"mode","Cash","requestId",UUID.randomUUID(),
+            "revision",1,"quotedPrice",1200,"quotedMonths",1);
+        var allow=Map.of("revision",0,"editDates",true,"takePayments",false);
+        call(coach,put(grant),allow).andExpect(status().isForbidden());
+        call(coach,put(edit),dates).andExpect(status().isForbidden());
+        call(owner,put(grant),allow).andExpect(status().isOk());
+        call(owner,put(grant),allow).andExpect(status().isConflict());
+        call(coach,put(root+user("9000000004").getId()),dates).andExpect(status().isNotFound());
+        call(member,put(edit),dates).andExpect(status().isForbidden());
+        call(coach,put(edit),dates).andExpect(status().isOk()).andExpect(jsonPath("$.membershipRevision").value(1));
+        call(owner,put(edit),dates).andExpect(status().isConflict());
+        call(coach,post(path(member)+"/payments"),pay).andExpect(status().isForbidden());
+        call(owner,put(grant),Map.of("revision",1,"editDates",false,"takePayments",true)).andExpect(status().isOk());
+        call(coach,put(edit),dates).andExpect(status().isForbidden());
+        call(coach,post(path("9000000004")+"/payments"),pay).andExpect(status().isNotFound());
+        var stale=new HashMap<String,Object>(pay);
+        stale.put("quotedPrice",50);
+        call(coach,post(path(member)+"/payments"),stale).andExpect(status().isBadRequest());
+        for(int i=0;i<2;i++)call(coach,post(path(member)+"/payments"),pay)
+            .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(1200));
+        call(coach,get(path(member)+"/payments"),null).andExpect(status().isForbidden());
+        call(coach,get(history),null).andExpect(status().isForbidden());
+        call(owner,get(history),null).andExpect(jsonPath("$.rows.length()").value(2))
+            .andExpect(jsonPath("$.rows[0].actorName").value(user(coach).getName()))
+            .andExpect(jsonPath("$.rows[0].receiptId").isNumber())
+            .andExpect(jsonPath("$.rows[1].reason").value("Transfer from paper register"))
+            .andExpect(jsonPath("$.rows[1].beforeEnd").value(expiry.toString()));
+        assertThat(m.getValidUntil()).isEqualTo(expiry.plusDays(4).plusMonths(1));
+        call(owner,put(grant),Map.of("revision",2,"editDates",false,"takePayments",false)).andExpect(status().isOk());
+        call(coach,post(path(member)+"/payments"),pay).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void futureDatesDoNotAllowEntryAndCannotInvalidateReservations() throws Exception {
+        var now=LocalDate.now(clock);
+        var dates=Map.of("revision",0,"start",now.plusDays(14),"end",now.plusDays(50),"reason","Future start");
+        String edit="/api/membership-desk/members/";
+        var reservation="/api/classes/"+classes.findAll().getFirst().getId()+"/booking?date="+now.plusDays(1);
+        call(member,put(reservation),null).andExpect(status().isOk());
+        call(owner,put(edit+user(member).getId()),dates).andExpect(status().isBadRequest());
+        var newMember=read(call(owner,post("/api/members"),Map.of("name","Future member","phone","9999988111"))
+            .andExpect(status().isOk())).path("user").path("id").asLong();
+        call(owner,put(edit+newMember),dates).andExpect(status().isOk());
+        call(owner,post("/api/members/"+newMember+"/attendance"),Map.of()).andExpect(status().isBadRequest());
+        assertThat(users.findById(newMember).orElseThrow().canAttend(now.plusDays(14))).isTrue();
+        call(owner,put(edit+newMember),Map.of("revision",1,"start",now,"end",now.minusDays(1),"reason","Invalid period"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void takingMoneyAloneCannotScheduleAccessAndRefundUndoesFutureActivation() throws Exception {
+        var firstVisit=LocalDate.now(clock).plusDays(14);
+        var coachId=user(coach).getId();
+        String grants="/api/membership-desk/trainers/"+coachId;
+        String phone="9999988112";
+        call(owner,post("/api/members"),Map.of("name","Future activation","phone",phone,"trainerId",coachId))
+            .andExpect(status().isOk());
+        call(owner,put(grants),Map.of("revision",0,"editDates",false,"takePayments",true))
+            .andExpect(status().isOk());
+        var receipt=Map.of("membershipId",memberships.findAll().getFirst().getId(),"mode","UPI",
+            "revision",0,"requestId",UUID.randomUUID(),"start",firstVisit);
+        call(coach,post(path(phone)+"/payments"),receipt).andExpect(status().isForbidden());
+        call(owner,put(grants),Map.of("revision",1,"editDates",true,"takePayments",true))
+            .andExpect(status().isOk());
+        var paid=read(call(coach,post(path(phone)+"/payments"),receipt).andExpect(status().isOk()));
+        assertThat(user(phone).getValidFrom()).isEqualTo(firstVisit);
+        assertThat(user(phone).getValidUntil()).isEqualTo(firstVisit.plusMonths(1));
+        assertThat(user(phone).canAttend(LocalDate.now(clock))).isFalse();
+        String url="/api/payments/"+paid.get("id").asLong()+"/refund";
+        call(coach,post(url),Map.of("reason","Cancelled")).andExpect(status().isForbidden());
+        call(owner,post(url),Map.of("reason","Cancelled")).andExpect(status().isOk());
+        assertThat(user(phone).canAttend(firstVisit)).isFalse();
+        assertThat(user(phone).getValidFrom()).isNull();
+        assertThat(user(phone).getValidUntil()).isNull();
+    }
+
+    @Test
+    void optInAndAddressAndExpiryAreRecheckedAtDeliveryAndDuplicateNoticesAreSkipped() throws Exception {
+        var m=user(member);
+        var row=Map.of("memberId",m.getId(),"email","test@example.test","expiry",m.getValidUntil());
+        var batch=Map.of("channel","EMAIL","recipients",List.of(row,row));
+        String queue="/api/renewal-notices";
+        call(coach,post(queue),batch).andExpect(status().isForbidden());
+        call(member,get(queue),null).andExpect(status().isForbidden());
+        call(owner,post(queue),batch).andExpect(status().isBadRequest());
+        when(mail.enabled()).thenReturn(true);
+        call(owner,post(queue),batch).andExpect(jsonPath("$.accepted").value(0));
+        call(member,put(path(member)+"/intake"),Map.of("emailOptIn",true)).andExpect(status().isBadRequest());
+        call(member,put(path(member)+"/intake"),Map.of("email","test@example.test","emailOptIn",true)).andExpect(status().isOk());
+        call(owner,post(queue),batch).andExpect(jsonPath("$.accepted").value(1)).andExpect(jsonPath("$.skipped").value(1));
+        call(owner,get(queue),null).andExpect(jsonPath("$.recent[0].address").doesNotExist());
+        call(member,put(path(member)+"/intake"),Map.of("email","test@example.test","emailOptIn",false)).andExpect(status().isOk());
+        delivery.deliver();
+        assertThat(notices.findFirst50ByOrderByIdDesc().getFirst().getStatus()).isEqualTo("SKIPPED");
+        verify(mail,never()).send(any(),any());
+        var inApp=Map.of("channel","IN_APP","recipients",List.of(row));
+        call(owner,post(queue),inApp).andExpect(jsonPath("$.accepted").value(1));
+        call(owner,post(queue),inApp).andExpect(jsonPath("$.accepted").value(0));
+        call(member,get("/api/alerts"),null).andExpect(jsonPath("$[0].destination").value("me/payments"));
+        m.setValidUntil(m.getValidUntil().plusDays(1));
+        m.setEmailOptIn(true);
+        call(owner,post(queue),batch).andExpect(jsonPath("$.accepted").value(0));
+        var current=Map.of("memberId",m.getId(),"email",m.getEmail(),"expiry",m.getValidUntil());
+        call(owner,post(queue),Map.of("channel","EMAIL","recipients",List.of(current))).andExpect(jsonPath("$.accepted").value(1));
+        delivery.deliver();
+        delivery.deliver();
+        verify(mail,times(1)).send(m.getEmail(),m.getValidUntil());
+        assertThat(notices.findFirst50ByOrderByIdDesc().getFirst().getStatus()).isEqualTo("ACCEPTED");
+    }
+
+    @Test
+    void enquiryCreatesEditablePlansOnceAndNeverEnablesUnconfirmedExternalMessaging() throws Exception {
+        var intake=Map.of("email","signup@example.test","emailOptIn",true,"foodChoice","VEGAN","experience","NEW",
+            "starterDays",2,"starterState","AUTO");
+        var phone="9999988881";
+        call(null,post("/api/public/leads"),Map.of("name","New member","phone",phone,"intake",intake,"goal","Strength"))
+            .andExpect(status().isOk());
+        var lead=leads.findAll().stream().filter(l->phone.equals(l.getPhone())).findFirst().orElseThrow();
+        call(owner,post("/api/leads/"+lead.getId()+"/enrol"),Map.of("trainerId",user(coach).getId()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.user.starterState").value("READY"))
+            .andExpect(jsonPath("$.user.emailOptIn").value(false));
+        String base=path(phone);
+        call(coach,get(base),null).andExpect(jsonPath("$.email").doesNotExist());
+        call(coach,put(base+"/intake"),intake).andExpect(status().isForbidden());
+        call(member,put(base+"/intake"),intake).andExpect(status().isNotFound());
+        var rows=read(call(coach,get(base+"/plans"),null).andExpect(jsonPath("$.length()").value(2)));
+        assertThat(rows.toString()).contains("Plant-based","Strength","Thursday").doesNotContain("chicken","curd");
+        var diet=(ObjectNode)rows.get(1);
+        diet.put("title","Coach-adjusted meals");
+        call(coach,put("/api/plans/"+diet.get("id").asLong()),diet).andExpect(status().isOk());
+        call(owner,put(base+"/intake"),intake).andExpect(status().isOk());
+        call(owner,get(base+"/plans"),null).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[1].title").value("Coach-adjusted meals"));
+        call(owner,post("/api/members"),Map.of("name","Review","phone","9999988882",
+            "intake",Map.of("starterState","REVIEW"))).andExpect(status().isOk());
+        call(owner,get(path("9999988882")+"/plans"),null).andExpect(jsonPath("$").isEmpty());
+    }
 }

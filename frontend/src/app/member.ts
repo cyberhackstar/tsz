@@ -1,4 +1,5 @@
-import { Branch } from './core';
+import { IntakeFields } from './intake';
+import { Branch, upcoming } from './core';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -41,7 +42,7 @@ interface Lift {
 
 /** One member, seen by the owner, their trainer, or the member themselves. */
 @Component({
-  imports: [FormsModule, RouterLink, Plans, Barbell, Journal, CheckoutPanel],
+  imports: [FormsModule, IntakeFields, RouterLink, Plans, Barbell, Journal, CheckoutPanel],
   template: ` @if (member(); as m) {
     <div class="head">
       <div>
@@ -51,11 +52,15 @@ interface Lift {
         <h1>{{ m.name }}</h1>
         <p [class]="left() < 0 ? 'bad' : 'gold'">
           {{
-            left() < 0
-              ? 'Membership not active'
-              : isPaused(m)
-                ? 'Paused through ' + m.pauseThrough + ' · Valid until ' + m.validUntil
-                : 'Active until ' + m.validUntil + ', ' + left() + ' days left'
+            !m.active
+              ? 'Account blocked'
+              : upcoming(m)
+                ? 'Starts ' + m.validFrom + ' · Valid until ' + m.validUntil
+                : left() < 0
+                  ? 'Membership not active'
+                  : isPaused(m)
+                    ? 'Paused through ' + m.pauseThrough + ' · Valid until ' + m.validUntil
+                    : 'Active until ' + m.validUntil + ', ' + left() + ' days left'
           }}
         </p>
       </div>
@@ -67,7 +72,7 @@ interface Lift {
         <button
           class="btn"
           (click)="checkIn()"
-          [disabled]="!m.active || isPaused(m) || checkedIn() || left() < 0"
+          [disabled]="!m.active || upcoming(m) || isPaused(m) || checkedIn() || left() < 0"
         >
           {{ checkedIn() ? 'Checked in today' : 'Mark present' }}
         </button>
@@ -84,6 +89,112 @@ interface Lift {
 
     @switch (current()) {
       @case ('overview') {
+        @if (!own()) {
+          <section class="panel">
+            <div class="between">
+              <div>
+                <h2>Membership</h2>
+                <span class="mute"
+                  >{{ m.validFrom || 'Start unrecorded' }} →
+                  {{ m.validUntil || 'No expiry set' }}</span
+                >
+              </div>
+              <div class="row">
+                @if (canEdit()) {
+                  <button
+                    class="btn ghost small"
+                    [disabled]="!m.active || busy()"
+                    (click)="dates.set(!dates())"
+                  >
+                    {{ dates() ? 'Close' : 'Edit dates' }}
+                  </button>
+                }
+                @if (canTake()) {
+                  <button
+                    class="btn small"
+                    [disabled]="!m.active"
+                    (click)="current.set('payments')"
+                  >
+                    Offline payment
+                  </button>
+                }
+                @if (role() === 'ADMIN') {
+                  <a class="link" routerLink="/app/renewals" [queryParams]="{ target: m.id }"
+                    >Date history</a
+                  >
+                }
+              </div>
+            </div>
+            @if (dates() && canEdit()) {
+              <form #period="ngForm" (ngSubmit)="setDates(period.value)">
+                <p class="mute">
+                  This changes access only. Use Offline payment to record money received. The owner
+                  can see every change.
+                </p>
+                <div class="fields">
+                  <label
+                    >Membership start<input
+                      type="date"
+                      name="start"
+                      [ngModel]="m.validFrom || today()"
+                      required
+                  /></label>
+                  <label
+                    >Membership end<input type="date" name="end" [ngModel]="m.validUntil" required
+                  /></label>
+                  <label
+                    >Reason for change<input
+                      name="reason"
+                      ngModel
+                      required
+                      maxlength="250"
+                      placeholder="Why are these dates changing?"
+                  /></label>
+                  <button
+                    class="btn"
+                    [disabled]="busy() || period.invalid || period.value.end < period.value.start"
+                  >
+                    Save dates
+                  </button>
+                </div>
+              </form>
+            }
+            @if (m.starterState === 'REVIEW') {
+              <p class="gold">
+                Personal review requested. Check preferences before preparing plans.
+              </p>
+            }
+            @if (m.foodChoice || m.experience) {
+              <p class="mute">
+                {{ m.foodChoice }} · {{ m.experience }} · {{ m.starterDays }} days per week
+              </p>
+            }
+          </section>
+        }
+        @if (role() !== 'TRAINER') {
+          <details class="panel" [open]="own() && !m.starterState">
+            <summary style="cursor:pointer">
+              <b>Contact &amp; starting plans</b> ·
+              {{
+                m.starterState === 'READY'
+                  ? 'Plans ready'
+                  : m.starterState === 'REVIEW'
+                    ? 'Review requested'
+                    : 'Preferences'
+              }}
+            </summary>
+            @for (record of [m]; track record) {
+              <tsz-intake #profile [initial]="record" />
+              <button
+                class="btn ghost"
+                [disabled]="busy() || profile.invalid()"
+                (click)="saveProfile(profile)"
+              >
+                Save preferences
+              </button>
+            }
+          </details>
+        }
         <div class="panel"><tsz-barbell [plates]="week()" [label]="week() + ' of 7 days'" /></div>
         <div class="cols">
           <div class="panel">
@@ -300,8 +411,12 @@ interface Lift {
               <li>Member · {{ m.name }} (#{{ m.id }})</li>
               <li>Received · {{ p.paidOn }} via {{ p.mode }}</li>
               <li>
-                {{ p.training ? 'Session pack' : 'Membership' }} · {{ p.membershipName }}, valid
-                until {{ p.validUntil }}
+                {{ p.training ? 'Session pack' : 'Membership' }} · {{ p.membershipName }}
+                @if (p.validUntil) {
+                  · Valid until {{ p.validUntil }}
+                } @else {
+                  · No active period
+                }
               </li>
               <li>
                 <b
@@ -319,14 +434,20 @@ interface Lift {
             </div>
           </div>
         }
-        @if (role() === 'ADMIN') {
+        @if (canTake()) {
           <form class="panel" (ngSubmit)="pay()">
             <h2>Record a payment</h2>
+            <p class="mute">
+              Record money already received at the desk. A current membership extends from its
+              expiry. A new or expired membership starts today unless a later date is selected.
+            </p>
             <div class="fields">
               <label
                 >Membership<select name="membership" [(ngModel)]="membershipId">
                   @for (p of memberships(); track p.id) {
-                    <option [ngValue]="p.id">{{ p.name }}, {{ money(p.price) }}</option>
+                    <option [ngValue]="p.id">
+                      {{ p.name }} · {{ p.months }} mo · {{ money(p.price) }}
+                    </option>
                   }
                 </select></label
               >
@@ -337,43 +458,61 @@ interface Lift {
                   <option>Card</option>
                 </select></label
               >
-              <button class="btn" [disabled]="!membershipId || busy()">Record payment</button>
+              @if (canEdit() && left() < 0) {
+                <label
+                  >Activate on<input
+                    type="date"
+                    name="activation"
+                    [min]="today()"
+                    [(ngModel)]="activation"
+                /></label>
+              }
+              <button
+                class="btn"
+                [disabled]="
+                  !membershipId || busy() || !m.active || (activation && activation < today())
+                "
+              >
+                Record payment
+              </button>
             </div>
           </form>
         }
-        <div class="panel scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Item</th>
-                <th>Paid by</th>
-                <th>Amount</th>
-                <th>Valid until</th>
-                <th>Receipt</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (p of payments(); track p.id) {
+        @if (role() !== 'TRAINER') {
+          <div class="panel scroll">
+            <table>
+              <thead>
                 <tr>
-                  <td>{{ p.paidOn }}</td>
-                  <td>
-                    {{ p.membershipName
-                    }}{{ p.refundOf ? ' · Refund' : p.refunded ? ' · Refunded' : '' }}
-                  </td>
-                  <td>{{ p.mode }}</td>
-                  <td>{{ money(p.amount) }}</td>
-                  <td>{{ p.validUntil }}</td>
-                  <td><button class="link" (click)="receipt.set(p)">View receipt</button></td>
+                  <th>Date</th>
+                  <th>Item</th>
+                  <th>Paid by</th>
+                  <th>Amount</th>
+                  <th>Valid until</th>
+                  <th>Receipt</th>
                 </tr>
-              } @empty {
-                <tr>
-                  <td colspan="5" class="mute">No payments yet.</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                @for (p of payments(); track p.id) {
+                  <tr>
+                    <td>{{ p.paidOn }}</td>
+                    <td>
+                      {{ p.membershipName
+                      }}{{ p.refundOf ? ' · Refund' : p.refunded ? ' · Refunded' : '' }}
+                    </td>
+                    <td>{{ p.mode }}</td>
+                    <td>{{ money(p.amount) }}</td>
+                    <td>{{ p.validUntil }}</td>
+                    <td><button class="link" (click)="receipt.set(p)">View receipt</button></td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="mute">No payments yet.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       }
     }
   }`,
@@ -406,6 +545,7 @@ export class Member {
   busy = signal(false);
   membershipId: number | null = null;
   mode = 'UPI';
+  activation = '';
   receipt = signal<Payment | null>(null);
   print = () => window.print();
   private requestId?: string;
@@ -420,9 +560,43 @@ export class Member {
     'diet',
     'progress',
     'journal',
-    ...(this.role() === 'TRAINER' ? [] : ['payments']),
+    ...(this.own() || this.canTake() ? ['payments'] : []),
   ]);
   isPaused = isPaused;
+  upcoming = upcoming;
+  today = today;
+  dates = signal(false);
+  operator = signal<User | null>(null);
+  canEdit = computed(
+    () => this.role() === 'ADMIN' || (this.role() === 'TRAINER' && this.operator()?.editDates),
+  );
+  canTake = computed(
+    () => this.role() === 'ADMIN' || (this.role() === 'TRAINER' && this.operator()?.takePayments),
+  );
+  async setDates(values: object) {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.api.put('/membership-desk/members/' + this.memberId(), {
+        ...values,
+        revision: this.member()?.membershipRevision,
+      });
+      this.dates.set(false);
+      await this.done('Membership dates updated.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  async saveProfile(p: IntakeFields) {
+    if (this.busy() || p.invalid()) return;
+    this.busy.set(true);
+    try {
+      await this.api.put('/members/' + this.memberId() + '/intake', p.value());
+      await this.done('Preferences saved.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
   left = computed(() => daysLeft(this.member()?.validUntil ?? null));
   checkedIn = computed(() => this.visits().some((v) => v.date === today()));
   week = computed(
@@ -438,7 +612,7 @@ export class Member {
       min = Math.min(...w),
       span = Math.max(...w) - min || 1;
     return w
-      .map((v, i) => `${(i * 600) / (w.length - 1)},${145 - ((v - min) * 130) / span}`)
+      .map((v, i) => `${(i * 600) / Math.max(1, w.length - 1)},${145 - ((v - min) * 130) / span}`)
       .join(' ');
   });
   bests = computed(() =>
@@ -455,6 +629,8 @@ export class Member {
       const id = this.memberId();
       untracked(() => {
         this.member.set(null);
+        this.dates.set(false);
+        this.operator.set(null);
         this.memberships.set([]);
         this.requestId = undefined;
         this.payments.set([]);
@@ -469,14 +645,16 @@ export class Member {
     if (!id) return;
     this.temp.set('');
     const base = `/members/${id}`;
-    const [m, visits, measures, lifts, trainers] = await Promise.all([
+    const [m, visits, measures, lifts, trainers, actor] = await Promise.all([
       this.api.get<User>(base),
       this.api.get<Visit[]>(base + '/attendance'),
       this.api.get<Measure[]>(base + '/progress'),
       this.api.get<Lift[]>(base + '/lifts'),
       this.api.get<Trainer[]>('/trainers'),
+      this.role() === 'TRAINER' ? this.api.get<User>('/me') : null,
     ]);
     if (id !== this.memberId()) return;
+    this.operator.set(actor);
     this.form = { ...m };
     this.member.set(m);
     this.visits.set(visits);
@@ -487,10 +665,13 @@ export class Member {
       const records = await this.api.get<Payment[]>(base + '/payments');
       if (id !== this.memberId()) return;
       this.payments.set(records);
+    }
+    if (this.own() || this.canTake()) {
       const list = (await this.api.get<Membership[]>('/memberships')).filter((p) => p.active);
       if (id !== this.memberId()) return;
       this.memberships.set(list);
       this.membershipId = list[0]?.id ?? null;
+      this.activation = this.left() < 0 && this.canEdit() ? today() : '';
     }
   }
 
@@ -531,17 +712,25 @@ export class Member {
     if (
       !plan ||
       this.busy() ||
-      !confirm(`Record ${money(plan.price)} received by ${this.mode} for ${this.member()?.name}?`)
+      !confirm(
+        `Record ${money(plan.price)} received by ${this.mode} for ${this.member()?.name}? ${plan.name} · ${plan.months} mo · ${this.activation ? 'Starts ' + this.activation : this.left() < 0 ? 'Starts today' : 'Extends from ' + this.member()?.validUntil}`,
+      )
     )
       return;
     this.busy.set(true);
     try {
       this.requestId ??= crypto.randomUUID();
-      const payment = await this.api.post<Payment>(`/members/${this.memberId()}/payments`, {
+      const target = this.memberId();
+      const payment = await this.api.post<Payment>(`/members/${target}/payments`, {
+        revision: this.member()?.membershipRevision,
+        quotedPrice: plan.price,
+        quotedMonths: plan.months,
+        start: this.activation || null,
         membershipId: this.membershipId,
         mode: this.mode,
         requestId: this.requestId,
       });
+      if (target !== this.memberId()) return;
       this.requestId = undefined;
       this.receipt.set(payment);
       await this.done('Payment recorded.');

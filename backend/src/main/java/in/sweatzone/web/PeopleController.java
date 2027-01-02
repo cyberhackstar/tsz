@@ -22,6 +22,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class PeopleController {
+    private final StarterPlans starter;
+    private final in.sweatzone.billing.MembershipHistory history;
     private final Reservations reservations;
     private static final String TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
@@ -33,7 +35,7 @@ public class PeopleController {
     private final SecureRandom random = new SecureRandom();
 
     public record Person(@NotBlank @Size(max=80) String name, @NotBlank @Pattern(regexp = "[6-9][0-9]{9}", message = "Enter a 10-digit mobile number") String phone,
-            Long trainerId, @Size(max=100) String goal, @Min(50) @Max(250) Integer heightCm, Boolean active, Long branchId) {}
+            Long trainerId, @Size(max=100) String goal, @Min(50) @Max(250) Integer heightCm, Boolean active, Long branchId, @Valid Intake intake) {}
     public record Created(UserView user, String temporaryPassword) {}
 
     @GetMapping("/members")
@@ -43,12 +45,23 @@ public class PeopleController {
         var list = me.getRole() == Role.ADMIN
             ? users.findByRoleOrderByName(Role.MEMBER)
             : users.findByRoleAndTrainerIdOrderByName(Role.MEMBER, me.getId());
-        return list.stream().map(UserView::of).toList();
+        return list.stream().map(u->UserView.of(u,me.getRole()==Role.ADMIN)).toList();
     }
 
     @GetMapping("/members/{id}")
     public UserView member(@PathVariable Long id) {
-        return UserView.of(access.member(id));
+        return UserView.of(access.member(id),access.me().getRole()!=Role.TRAINER);
+    }
+
+    @PutMapping("/members/{id}/intake")
+    @PreAuthorize("hasAnyRole('ADMIN','MEMBER')")
+    @Transactional
+    public UserView intake(@PathVariable Long id, @Valid @RequestBody Intake form) {
+        var me=access.me();
+        if(me.getRole()==Role.MEMBER && !me.getId().equals(id)) throw notFound();
+        var member=users.lockById(id).filter(u->u.getRole()==Role.MEMBER).orElseThrow(Access::notFound);
+        starter.apply(member,form,me.getId());
+        return UserView.of(member);
     }
 
     @GetMapping("/trainers")
@@ -63,6 +76,9 @@ public class PeopleController {
                 m.put("branchId",t.getBranchId());
                 if (admin) {
                     m.put("phone", t.getPhone());
+                    m.put("editDates",t.isEditDates());
+                    m.put("takePayments",t.isTakePayments());
+                    m.put("accessRevision",t.getAccessRevision());
                     m.put("members", users.findByRoleAndTrainerIdOrderByName(Role.MEMBER, t.getId()).size());
                 }
                 return m;
@@ -71,6 +87,7 @@ public class PeopleController {
 
     @PostMapping("/members")
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public Created addMember(@Valid @RequestBody Person body) {
         return create(body, Role.MEMBER);
     }
@@ -93,7 +110,18 @@ public class PeopleController {
             user.setTokenVersion(user.getTokenVersion() + 1);
             user.setInviteCode(null);
         }
-        if (!user.getPhone().equals(body.phone())) user.setReminders(false);
+        if (!user.getPhone().equals(body.phone())) {
+            user.setReminders(false);
+            user.setSmsOptIn(false);
+        }
+        if(user.getRole()==Role.TRAINER && Boolean.FALSE.equals(body.active()) && user.isActive()) {
+            user.setAccessRevision(user.getAccessRevision()+1);
+            if(user.isEditDates() || user.isTakePayments()) {
+                user.setEditDates(false);
+                user.setTakePayments(false);
+                history.record(user,"Trainer permissions","Trainer blocked. All membership access removed.",null,null,null);
+            }
+        }
         apply(user, body);
         if (body.active() != null) {
             if (!body.active() && user.getRole()==Role.MEMBER) reservations.releaseUpcoming(user.getId());
@@ -125,7 +153,9 @@ public class PeopleController {
         user.setJoinedOn(LocalDate.now(clock));
         apply(user, body);
         var temp = temporary(user);
-        return new Created(UserView.of(users.save(user)), temp);
+        users.save(user);
+        if(role==Role.MEMBER) starter.apply(user,body.intake(),access.currentId());
+        return new Created(UserView.of(user), temp);
     }
 
     private void apply(User user, Person body) {

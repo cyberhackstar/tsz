@@ -1,7 +1,18 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Api, isPaused, Branch, Toast, User, today, shortDate, clockTime, money } from './core';
+import {
+  Api,
+  upcoming,
+  isPaused,
+  Branch,
+  Toast,
+  User,
+  today,
+  shortDate,
+  clockTime,
+  money,
+} from './core';
 
 interface Pack {
   id: number;
@@ -136,7 +147,12 @@ export class Training {
       this.members.set(
         (await this.api.get<User[]>('/members')).filter(
           (m) =>
-            m.active && !isPaused(m) && m.trainerId && m.validUntil && m.validUntil >= this.today,
+            m.active &&
+            !upcoming(m) &&
+            !isPaused(m) &&
+            m.trainerId &&
+            m.validUntil &&
+            m.validUntil >= this.today,
         ),
       );
       if (this.selected()) await this.choose(this.selected());

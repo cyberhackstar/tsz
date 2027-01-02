@@ -17,7 +17,15 @@ interface Notice {
   id: number;
   title: string;
   message: string;
-  destination: 'classes' | 'training' | 'benefits' | 'workouts';
+  destination:
+    | 'classes'
+    | 'training'
+    | 'benefits'
+    | 'workouts'
+    | 'me/overview'
+    | 'me/payments'
+    | 'me/diet'
+    | 'members';
   createdAt: string;
   seen: boolean;
 }

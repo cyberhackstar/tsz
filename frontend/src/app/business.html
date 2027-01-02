@@ -203,9 +203,15 @@
                   >Record ↗</a
                 >
                 <a class="btn ghost small" [href]="'tel:+91' + t.phone">Call</a>
-                <a class="btn ghost small" target="_blank" rel="noopener" [href]="whatsapp(t)"
-                  >WhatsApp</a
-                >
+                @if (t.whatsApp) {
+                  <a
+                    class="btn ghost small"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    [href]="whatsapp(t)"
+                    >WhatsApp</a
+                  >
+                }
                 <button class="btn small" (click)="edit(t)">
                   {{ selected() === t ? 'Close' : 'Log contact' }}
                 </button>

@@ -73,6 +73,23 @@ See [the deployment guide](ops/DEPLOY.md) before starting Compose. Production us
 
 Razorpay payment links are optional. Without the three credentials the front desk can still record cash, UPI and card receipts. WhatsApp actions open a draft for staff review. Optional renewal reminders require member permission and a configured provider. The current app supports one business with shared pricing and multiple branches. Automatic money refunds, statutory accounting and separate franchise tenants are outside this release.
 
+## Membership desk
+
+- Open **Trainers** as the owner. Each trainer has independent switches for editing dates and recording offline receipts. Both start off. A trainer sees only assigned members. Blocking a trainer clears both grants.
+- Open **Members → Add member** or convert a visit enquiry. Ask the member about email and SMS permission. WhatsApp consent lives in the member’s routine settings. For a member who requests a review, filter **Renewal desk → Review requested** and agree on appropriate guidance before adding plans.
+- For money received, choose **Offline payment** on the profile and confirm the method and amount. Cash, desk UPI and card receipts update validity immediately. New or expired memberships can be scheduled if the operator also has date permission. Current periods extend from expiry. Print the receipt or save it as a PDF. An unresolved online checkout must be refreshed by the member first.
+- Use **Edit dates** for corrections, transfers or complimentary access. A reason is required. This action alone issues no receipt. **Renewal desk → Activity** lists the actor, time in India, old and new periods, reason and any receipt number. **Date history** on a profile narrows this list to one member.
+- Open **Renewal desk** to combine search, trainer, branch, status and inclusive expiry dates. The short windows include active memberships ending today through the selected day. Selecting nobody includes every match across pages. Choose export columns before downloading. Keep contact lists restricted to authorised staff.
+- Preview up to 50 eligible recipients per action. Use **Messages** to review posted and queued reminders. [Delivery settings and rollout checks](ops/DEPLOY.md#renewal-delivery) cover the provider setup and the differences between drafts and queued mail.
+
+### Starting plans
+
+A visit request can include food preference, training experience and available days. Enrolment or **My profile** creates missing plans once when the adult member chooses general suggestions. The sample week uses the goal, experience and two to four selected days. The sample meal chart uses a vegetarian, vegan or mixed menu. Starter content provides general examples, without inferred calorie or protein targets. Use personal review for minors, allergies, injuries or medical needs.
+
+The owner and assigned trainer can edit meals, portions, serving notes, entered calories and protein, exercise sets, rest periods and coaching cues from a member’s tabs. **Progress** and **Coaching** provide measurements, lifting records and discussion. Changing contact settings preserves coach edits.
+
+General reference material for review by the club’s professionals includes [ICMR–NIN dietary guidelines](https://www.nin.res.in/dietaryguidelines/pdfjs/locale/DGI07052024P.pdf), [WHO healthy diet](https://www.who.int/news-room/fact-sheets/detail/healthy-diet) and [WHO physical activity](https://www.who.int/news-room/fact-sheets/detail/physical-activity). The club should review the examples with its own coaches and a qualified dietitian before use.
+
 ## Walk through the business tools
 
 1. Sign in as owner. Open **Business insights** and select a branch and a 7, 30 or 90-day period. Compare collections, expenses and visits. Move the renewal slider to estimate collections from members whose plans expire today or within the next 29 days. The slider changes a scenario, never a receipt.

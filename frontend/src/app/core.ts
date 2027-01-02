@@ -20,6 +20,18 @@ export interface User {
   mustChangePassword: boolean;
   trainerId: number | null;
   validUntil: string | null;
+  validFrom: string | null;
+  membershipRevision: number;
+  editDates: boolean;
+  takePayments: boolean;
+  email: string | null;
+  emailOptIn: boolean;
+  smsOptIn: boolean;
+  reminders: boolean;
+  foodChoice: string | null;
+  experience: string | null;
+  starterDays: number | null;
+  starterState: string | null;
   pauseFrom: string | null;
   pauseThrough: string | null;
   joinedOn: string;
@@ -76,6 +88,9 @@ export interface Trainer {
   active: boolean;
   phone?: string;
   members?: number;
+  editDates?: boolean;
+  takePayments?: boolean;
+  accessRevision?: number;
 }
 export interface GymClass {
   branchId: number;
@@ -95,6 +110,7 @@ export interface GymClass {
 }
 
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+export const upcoming = (m: User, date = today()) => !!m.validFrom && m.validFrom > date;
 export const isPaused = (m: User, date = today()) =>
   !!(m.pauseFrom && m.pauseThrough && date >= m.pauseFrom && date <= m.pauseThrough);
 export const shortDate = (d: string) =>
