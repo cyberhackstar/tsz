@@ -30,6 +30,7 @@ import {
   type LucideIcon,
 } from '@lucide/angular';
 import { Api, Role, shortDate, today } from './core';
+import { Finder } from './finder';
 import { Brand } from './brand';
 
 type Entry = [string, string, LucideIcon];
@@ -78,6 +79,7 @@ const menu: Record<Role, Entry[]> = {
 
 @Component({
   imports: [
+    Finder,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -133,7 +135,7 @@ const menu: Record<Role, Entry[]> = {
         <a routerLink="/" aria-label="Public site"><tsz-brand /></a>
         <span class="context">The Sweat Zone &nbsp; / &nbsp; Jaipur</span>
         <div class="row">
-          <span class="mute">{{ date }}</span><button
+          <span class="mute">{{ date }}</span><tsz-finder [links]="items()" /><button
             class="avatar"
             [attr.aria-label]="api.user()?.name + ' account'"
             (click)="more.set(true)"
@@ -158,13 +160,13 @@ const menu: Record<Role, Entry[]> = {
   styles: `
     :host {
       display: grid;
-      grid-template-columns: 236px minmax(0, 1fr);
+      grid-template-columns: 250px minmax(0, 1fr);
       min-height: 100svh;
     }
     aside {
-      background: #101011;
-      border-right: 1px solid #262628;
-      padding: 28px 16px 24px;
+      background: #131311;
+      border-right: 1px solid #ffffff15;
+      padding: 21px 14px 24px;
       display: flex;
       flex-direction: column;
       position: sticky;
@@ -174,13 +176,13 @@ const menu: Record<Role, Entry[]> = {
       z-index: 11;
     }
     tsz-brand {
-      --logo: 67px;
+      --logo: 59px;
     }
     aside .between {
       padding-inline: 8px;
     }
     aside .context {
-      margin: 25px 0 12px 12px;
+      margin: 21px 0 14px 12px;
       color: var(--gold);
     }
     .context {
@@ -200,23 +202,23 @@ const menu: Record<Role, Entry[]> = {
       display: flex;
       align-items: center;
       gap: 14px;
-      color: #c1c1c6;
+      color: #c3c0b7;
       font-weight: 650;
       font-size: 14px;
       padding: 10px 14px;
-      border-radius: 6px;
+      border-radius: 11px;
     }
     nav a.on,
     nav a:hover {
       color: var(--gold);
-      background: #ffd32610;
+      background: #ddbb7117;
     }
     .group {
       font-size: 10px;
-      margin: 13px 12px 4px;
+      margin: 18px 12px 6px;
       text-transform: uppercase;
       letter-spacing: 0.16em;
-      color: #aaaab0;
+      color: #a9a59c;
       font-weight: 750;
     }
     @media (min-width: 861px) {
@@ -226,8 +228,15 @@ const menu: Record<Role, Entry[]> = {
       }
       aside {
         scrollbar-width: thin;
-        scrollbar-color: #46464b transparent;
+        scrollbar-color: #494741 transparent;
       }
+    }
+    nav a.on {
+      background: linear-gradient(110deg, #dabe761f, #dabe760a);
+      box-shadow: inset 2px 0 var(--gold);
+    }
+    header > .row {
+      gap: 20px;
     }
     .account {
       margin-top: auto;
@@ -259,9 +268,9 @@ const menu: Record<Role, Entry[]> = {
       margin: auto;
     }
     header {
-      border-bottom: 1px solid #242426;
+      border-bottom: 1px solid #ffffff14;
       padding: 20px var(--space);
-      height: 73px;
+      height: 78px;
       font-weight: 650;
       font-size: 13px;
     }
@@ -272,7 +281,7 @@ const menu: Record<Role, Entry[]> = {
     }
     .avatar {
       pointer-events: none;
-      background: var(--gold);
+      background: var(--foil);
       color: #111;
       font-size: 12px;
       font-weight: 800;
@@ -306,20 +315,20 @@ const menu: Record<Role, Entry[]> = {
         pointer-events: auto;
       }
       header {
-        padding: 16px var(--space);
-        height: 66px;
+        padding: 10px var(--space);
+        height: 73px;
       }
       header a,
       .close {
         display: flex;
       }
       tsz-brand {
-        --logo: 56px;
+        --logo: 51px;
       }
       .bottom {
         position: fixed;
         inset: auto 0 0;
-        background: #141415f7;
+        background: #161613f7;
         border-top: 1px solid var(--line);
         display: grid;
         grid-template-columns: repeat(5, 1fr);
@@ -348,7 +357,10 @@ const menu: Record<Role, Entry[]> = {
         display: none;
       }
     }
-    @media (max-width: 380px) {
+    @media (max-width: 570px) {
+      header .row {
+        gap: 7px;
+      }
       header .mute {
         display: none;
       }

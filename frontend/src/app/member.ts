@@ -214,7 +214,7 @@ interface Lift {
               <polyline
                 [attr.points]="line()"
                 fill="none"
-                stroke="#ffc414"
+                stroke="var(--gold)"
                 stroke-width="3"
                 vector-effect="non-scaling-stroke"
               />
@@ -272,7 +272,8 @@ interface Lift {
         }
         @if (receipt(); as p) {
           <div class="panel receipt">
-            <div class="between">
+            <div class="proof-head">
+              <img src="tsz.svg" alt="TSZ by Abhishek" width="64" height="64" />
               <h2>The Sweat Zone · Payment receipt</h2>
               <b>TSZ-{{ p.id }}</b>
             </div>

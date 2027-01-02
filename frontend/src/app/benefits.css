@@ -22,7 +22,7 @@
 }
 .numbers strong,
 .preview strong {
-  font: 400 clamp(29px, 3vw, 44px)/1.12 var(--d);
+  font: 800 clamp(29px, 3vw, 44px)/1.12 var(--d);
   color: var(--gold);
   margin-top: 10px;
 }
@@ -35,10 +35,10 @@
   padding: clamp(22px, 3.4vw, 52px);
   background:
     linear-gradient(90deg, #101011 3%, #101011e6 45%, #10101133),
-    url(/images/ropes.webp) 62% 26% / cover;
+    url(/images/yoga.webp) 62% 26% / cover;
 }
 .invitation h2 {
-  font: 400 clamp(38px, 5.5vw, 80px)/1.1 var(--d);
+  font: 800 clamp(38px, 5.5vw, 80px)/1.1 var(--d);
   text-transform: uppercase;
 }
 .invitation p {
@@ -89,7 +89,7 @@ summary span {
 .preview {
   display: grid;
   gap: 4px;
-  background: #ffd32609;
+  background: #dab57309;
   border-left: 2px solid var(--gold);
   padding: 16px;
   margin: 22px 0;
@@ -108,7 +108,7 @@ summary span {
   color: #bcbcc2;
 }
 .filter [aria-pressed='true'] {
-  background: #ffd32615;
+  background: #dab57315;
   color: var(--gold);
 }
 .list > li {
@@ -148,7 +148,7 @@ summary span {
 @media (max-width: 600px) {
   .invitation {
     background-position: 54% 35%;
-    background-image: linear-gradient(90deg, #101011fa, #101011a1), url(/images/ropes.webp);
+    background-image: linear-gradient(90deg, #101011fa, #101011a1), url(/images/yoga.webp);
   }
   summary span {
     display: block;

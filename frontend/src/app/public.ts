@@ -5,15 +5,27 @@ import { Api, Toast, User } from './core';
 
 import { ActivatedRoute } from '@angular/router';
 import { Brand } from './brand';
-const AUTH_STYLE = `:host{display:grid;align-items:center;min-height:100svh;padding:7vw;background:linear-gradient(90deg,#080808 12%,#080808e0 34%,#08080810 94%),url(/images/ropes.webp) 65% center/cover}
-form{width:min(410px,100%);display:grid;gap:18px}h1{margin-top:48px;font-size:60px} .btn{min-height:50px}
-@media(max-width:760px){:host{background:linear-gradient(#080808a8,#080808 72%),url(/images/ropes.webp) 74% top/auto 70% no-repeat}form{margin:auto}}`;
+const AUTH_STYLE = `
+:host{display:grid;align-items:center;min-height:100svh;padding:6vw 8vw;background:linear-gradient(90deg,#0c0a07 7%,#0d0c09de 31%,transparent 91%),url(/images/yoga.webp) 57% center/cover}
+form{width:min(406px,100%);display:grid;gap:18px;min-width:0}
+h1{margin-top:34px;font:700 clamp(44px,4.2vw,69px)/1.1 var(--body);letter-spacing:-.055em;text-transform:none}
+em{font:italic 500 1.08em var(--serif);color:var(--gold)}
+.btn{min-height:50px;margin-top:4px}
+label{font-weight:650;color:#eee7d7}
+input{background:#100e0b96;border-color:#fbf0ca45;padding:13px}
+.mute{font-size:14px;color:#d0c9b8}
+@media(max-width:760px){
+ :host{padding:36px 6vw;align-items:end;background:linear-gradient(#0c0a070d,#0c0a07ed 52%,#0c0a07 72%),url(/images/yoga.webp) 73% top/auto 56% no-repeat}
+ form{margin:auto;padding-top:19vh;gap:14px}
+ h1{margin-top:12px}
+ tsz-brand{--logo:60px}
+}`;
 @Component({
   imports: [FormsModule, RouterLink, Brand],
   template: `<form #f="ngForm" (ngSubmit)="submit()">
     <a routerLink="/" aria-label="Home"><tsz-brand /></a>
-    <h1>Sign in<span class="gold">.</span></h1>
-    <p class="mute">Members, trainers and owners use the same sign-in.</p>
+    <h1>Welcome <em>back.</em></h1>
+    <p class="mute">Sign in to your Sweat Zone account.</p>
     <label
       >Mobile number<input
         name="phone"
@@ -62,9 +74,10 @@ export class Login {
 }
 
 @Component({
-  imports: [FormsModule],
+  imports: [FormsModule, Brand],
   template: `<form #f="ngForm" (ngSubmit)="submit()">
-    <h1>New password</h1>
+    <tsz-brand />
+    <h1>New <em>password.</em></h1>
     <label
       >Current or temporary password<input
         name="current"

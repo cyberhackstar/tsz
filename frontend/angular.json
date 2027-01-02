@@ -50,8 +50,6 @@
               }
             ],
             "styles": [
-              "node_modules/@fontsource/anton/latin.css",
-              "node_modules/@fontsource-variable/manrope/index.css",
               "src/styles.css",
               "src/landing.css"
             ],

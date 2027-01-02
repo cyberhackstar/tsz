@@ -251,14 +251,17 @@ test('Offline navigation shows a reconnect screen and caches no member records',
   await page.reload();
   await expect(page.getByText('Training rhythm')).toBeVisible();
   const cached = await page.evaluate(async () => {
-    const cache = await caches.open('tsz-connection-v1');
+    const cache = await caches.open('tsz-connection-v2');
     return (await cache.keys()).map((req) => new URL(req.url).pathname);
   });
-  expect(cached).toEqual(['/connection.html']);
+  expect(cached.sort()).toEqual(['/connection.html', '/tsz.svg']);
   await context.setOffline(true);
   try {
     await page.goto('/app/gate');
     await expect(page.getByText('You’re offline.')).toBeVisible();
+    await expect
+      .poll(() => page.locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
   } finally {
     await context.setOffline(false);
   }
@@ -344,4 +347,93 @@ test('An invitation becomes an enquiry, paid referral and one owner-approved rew
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Disable link' }).click();
   await expect(page.getByRole('button', { name: /Create invite link/ })).toBeVisible();
+});
+
+test('The crest, photo controls and visit interest work at small phone widths', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  const brand = page.locator('.site-nav tsz-brand img');
+  await expect(brand).toHaveAttribute('src', 'tsz.svg');
+  await brand.evaluate(async (img) => (img as HTMLImageElement).decode());
+  await page.evaluate(() => document.fonts.ready);
+  expect(
+    await page.locator('.hero h1').evaluate((h) => h.scrollWidth - h.clientWidth),
+  ).toBeLessThanOrEqual(2);
+  await expect(page.locator('.campaign.active')).toHaveAttribute('data-image', 'strength');
+  await page.getByLabel('Previous photo').click();
+  await expect(page.locator('.caption')).toContainText('Yoga');
+  await page.getByLabel('Next photo').click();
+  await expect(page.locator('.caption')).toContainText('Strength training');
+  await page.getByLabel('Previous photo').click();
+  await page.getByRole('link', { name: 'Book a visit' }).click();
+  await expect(page.locator('[name=goal]')).toHaveValue('Mind & body');
+  await page.getByLabel('Your name').fill('Gallery Guest');
+  await page.getByLabel('Mobile number').fill('1234');
+  await page.getByLabel('Your name').click();
+  await expect(page.getByText('Enter a valid 10-digit mobile number.')).toBeVisible();
+  await page.getByLabel('Mobile number').fill('9888800334');
+  const received = page.waitForResponse(
+    (r) => r.url().endsWith('/api/public/leads') && r.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Request a visit' }).click();
+  const response = await received;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON().goal).toBe('Mind & body');
+  await expect(page.getByText('Visit requested')).toBeVisible();
+  await signIn(page, owner);
+  await page.goto('/app/leads');
+  await expect(page.locator('article').filter({ hasText: 'Gallery Guest' }).first()).toContainText(
+    'Mind & body',
+  );
+});
+
+test('Workspace search respects coach assignments and keeps member accounts out of the directory', async ({
+  page,
+}) => {
+  await signIn(page, trainer);
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('combobox', { name: 'Search in your workspace' });
+  await search.fill('Aarav');
+  await expect(page.getByRole('option', { name: /Aarav Sharma/ })).toBeVisible();
+  await search.fill('Neha Gupta');
+  await expect(page.getByText('No matching results.')).toBeVisible();
+  await search.fill('business');
+  await expect(page.getByRole('option', { name: /Business insights/ })).toHaveCount(0);
+  await search.fill('Aarav');
+  await search.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Aarav Sharma' })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signIn(page, member);
+  const directory: string[] = [];
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/api/members') directory.push(r.url());
+  });
+  await page.getByRole('button', { name: 'Search workspace' }).click();
+  await search.fill('Aarav');
+  await expect(page.getByText('No matching results.')).toBeVisible();
+  await search.fill('benefits');
+  await search.press('Enter');
+  await expect(page.getByText('Pause membership', { exact: true })).toBeVisible();
+  expect(directory).toEqual([]);
+});
+
+test('The owner can inspect a chart and jump straight to a member by phone', async ({ page }) => {
+  await signIn(page, owner);
+  const chart = page.getByRole('group', { name: 'Income and expenses by month' });
+  const point = chart.getByRole('button').first();
+  const exact = await point.getAttribute('aria-label');
+  await point.click();
+  await expect(chart.locator('..').getByText(exact!, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Search workspace' }).click();
+  const search = page.getByRole('combobox', { name: 'Search in your workspace' });
+  await search.fill('9000000004');
+  await page.getByRole('option', { name: /Neha Gupta/ }).click();
+  await expect(page.getByRole('heading', { name: 'Neha Gupta' })).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await search.press('ArrowDown');
+  await expect(search).toHaveAttribute('aria-activedescendant', 'result-1');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

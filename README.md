@@ -13,6 +13,12 @@ A multi-branch application for The Sweat Zone, based at Tonk Road, Jaipur. The p
 
 The public site uses original illustrative campaign imagery. Replace it with approved club photos before making claims about the actual premises. The flyer supplies the two phone numbers, address, program names and starting ₹1,200 monthly plan. The WhatsApp link uses the destination encoded in the printed WhatsApp QR code. Confirm that the code still works, along with current rates and terms, before launch. The Instagram code could not be read reliably, so an Instagram link is omitted.
 
+## Brand and navigation
+
+The crest in `frontend/public/tsz.svg` preserves the original pixels from the supplied profile screenshot inside a round crop. The app icons use the same artwork. Use the original design file for large-format print. The campaign gallery uses generated illustrations of strength, conditioning and yoga. Visitors can swipe or use the previous and next controls. **Book a visit** carries their chosen discipline into the enquiry form.
+
+In any workspace, select **Search**, press Ctrl+K or use ⌘K to find pages. Owners and trainers can also enter at least two characters from a member's name, phone or club ID. A trainer sees only assigned members. Closing the dialog clears the results. In the owner's overview, select a month or day in either chart to see exact values.
+
 ## Local demo
 
 Use Java 21, Maven 3.9, Node 24.15+ and npm. From the repository root, start one command in each terminal.

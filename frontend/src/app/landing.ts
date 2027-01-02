@@ -1,9 +1,8 @@
 import { Component, computed, inject, signal, HostListener } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   LucideArrowUpRight,
-  LucideArrowDown,
+  LucideArrowLeft,
   LucideArrowRight,
   LucideCalendarDays,
   LucideChevronDown,
@@ -14,13 +13,9 @@ import {
   LucidePhone,
   LucideMessageCircle,
   LucideCheck,
-  LucideSnowflake,
-  LucideShowerHead,
-  LucideShieldCheck,
-  LucideDumbbell,
-  LucideDynamicIcon,
 } from '@lucide/angular';
 import { Api, Membership, money, today, shortDate, clockTime } from './core';
+import { Amenities } from './amenities';
 import { Brand } from './brand';
 
 interface Club {
@@ -68,9 +63,8 @@ const programs = [
   imports: [
     Brand,
     RouterLink,
-    FormsModule,
     LucideArrowUpRight,
-    LucideArrowDown,
+    LucideArrowLeft,
     LucideArrowRight,
     LucideCalendarDays,
     LucideChevronDown,
@@ -81,12 +75,36 @@ const programs = [
     LucidePhone,
     LucideMessageCircle,
     LucideCheck,
-    LucideDynamicIcon,
+    Amenities,
   ],
   templateUrl: './landing.html',
 })
 export class Landing {
   api = inject(Api);
+  campaign = [
+    { image: 'strength', label: 'Strength training', goal: 'Strength' },
+    { image: 'ropes', label: 'Conditioning', goal: 'Conditioning' },
+    { image: 'yoga', label: 'Yoga & mobility', goal: 'Mind & body' },
+  ];
+  slide = signal(0);
+  frame = computed(() => this.campaign[this.slide()]);
+  private startTouch?: { x: number; y: number };
+  shift(by: number) {
+    this.slide.update((index) => (index + by + this.campaign.length) % this.campaign.length);
+  }
+  touchStart(event: TouchEvent) {
+    const t = event.touches[0];
+    this.startTouch = event.touches.length === 1 ? { x: t.clientX, y: t.clientY } : undefined;
+  }
+  touchEnd(event: TouchEvent) {
+    const t = event.changedTouches[0],
+      start = this.startTouch;
+    this.startTouch = undefined;
+    if (!start || event.touches.length) return;
+    const dx = t.clientX - start.x,
+      dy = t.clientY - start.y;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.8) this.shift(dx < 0 ? 1 : -1);
+  }
   sections = [
     ['home', 'Home'],
     ['programs', 'Programs'],
@@ -94,12 +112,6 @@ export class Landing {
     ['membership', 'Membership'],
     ['visit', 'Visit us'],
   ];
-  features = [
-    [LucideDumbbell, 'Expert trainers'],
-    [LucideSnowflake, 'Fully air-conditioned'],
-    [LucideShowerHead, 'Steam & showers'],
-    [LucideShieldCheck, 'Hygiene maintained'],
-  ] as const;
   programs = programs;
   active = signal('home');
   menu = signal(false);
@@ -126,6 +138,7 @@ export class Landing {
     );
   }
   offline = signal(false);
+  phoneTouched = signal(false);
   busy = signal(false);
   sent = signal(false);
   failed = signal(false);
@@ -184,7 +197,22 @@ export class Landing {
     }
     document.getElementById(id)?.scrollIntoView();
   }
-  async send() {
+  async send(event: SubmitEvent) {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    if (!form.reportValidity()) return;
+    const values = new FormData(form);
+    this.lead = {
+      name: String(values.get('name') ?? '').trim(),
+      phone: String(values.get('phone') ?? ''),
+      goal: String(values.get('goal') ?? ''),
+      visitDate: String(values.get('date') ?? ''),
+      preference: String(values.get('time') ?? ''),
+    };
+    if (!this.lead.name) {
+      this.failed.set(true);
+      return;
+    }
     if (this.busy() || this.sent() || !this.lead.name.trim()) return;
     this.failed.set(false);
     this.busy.set(true);

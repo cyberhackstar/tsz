@@ -13,7 +13,10 @@ import { Api, isPaused, User, daysLeft, today, shortDate } from './core';
     </div>
     @if (member) {
       <section class="panel pass">
-        <div class="eyebrow"><i></i>The Sweat Zone</div>
+        <img class="seal" src="tsz.svg" alt="The Sweat Zone by Abhishek" width="100" height="100" />
+        <div class="eyebrow">
+          Member &nbsp; / &nbsp; TSZ-{{ me().id.toString().padStart(5, '0') }}
+        </div>
         <h2>{{ me().name }}</h2>
         @if (checked()) {
           <p class="gold" role="status">Checked in today · {{ date }}</p>
@@ -89,7 +92,18 @@ import { Api, isPaused, User, daysLeft, today, shortDate } from './core';
       margin: auto;
       padding: 36px;
       text-align: center;
-      border-top: 4px solid var(--gold);
+      border: 1px solid #d7b36c7d;
+      background: radial-gradient(ellipse at 95% 0, #6351354d, transparent 55%), #161612;
+      box-shadow: 0 30px 48px -22px #0008;
+    }
+    .pass .seal {
+      border-radius: 50%;
+      outline: 1px solid #e4c7784d;
+      margin-bottom: 22px;
+    }
+    .pass h2 {
+      font-size: 32px;
+      letter-spacing: -0.045em;
     }
     .eyebrow {
       justify-content: center;

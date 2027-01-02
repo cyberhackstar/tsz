@@ -1,8 +1,9 @@
 // Never cache account pages, API responses, credentials, payment links or entry passes.
 const offlinePage = '/connection.html';
-const storeName = 'tsz-connection-v1';
+const crest = '/tsz.svg';
+const storeName = 'tsz-connection-v2';
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(storeName).then((cache) => cache.add(offlinePage)));
+  event.waitUntil(caches.open(storeName).then((cache) => cache.addAll([offlinePage, crest])));
 });
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -19,6 +20,12 @@ self.addEventListener('activate', (event) => {
 });
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  if (event.request.method === 'GET' && url.href === self.location.origin + crest) {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.open(storeName).then((cache) => cache.match(crest))),
+    );
+    return;
+  }
   if (
     event.request.mode !== 'navigate' ||
     event.request.method !== 'GET' ||

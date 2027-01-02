@@ -4,7 +4,11 @@
       <i></i>{{ owner ? 'Owner' : member ? 'Member' : 'Trainer' }} workspace
     </div>
     <h1>
-      {{ owner ? 'Club overview' : 'Hello, ' + me().name.split(' ')[0] }}<span class="gold">.</span>
+      @if (owner) {
+        Club <em>overview.</em>
+      } @else {
+        Hello, <em>{{ me().name.split(' ')[0] }}.</em>
+      }
     </h1>
   </div>
   <div class="row">
@@ -41,7 +45,7 @@
 } @else {
   @if (dashboard(); as d) {
     @if (d.requests || d.paused || d.rewards) {
-      <a class="panel between" routerLink="/app/benefits">
+      <a class="panel between review" routerLink="/app/benefits">
         <div class="row">
           @if (d.requests) {
             <span
@@ -64,7 +68,7 @@
         <span class="link">Member benefits ↗</span>
       </a>
     }
-    <div class="metrics">
+    <div class="metrics owner-metrics">
       <a routerLink="/app/payments"
         >Collected this month<strong>{{ money(month()?.income ?? 0) }}</strong
         ><small
@@ -92,7 +96,7 @@
             ><span class="gold">●</span> Income &nbsp; <span class="mute">● Expenses</span></small
           >
         </div>
-        <tsz-bars [data]="months()" />
+        <tsz-bars [data]="months()" [monetary]="true" />
       </section>
       <section class="panel">
         <div class="between">
@@ -123,7 +127,9 @@
     <div class="cols">
       <section class="panel pass">
         <div class="eyebrow">The Sweat Zone &nbsp; / &nbsp; Member</div>
+        <img class="insignia" alt="TSZ by Abhishek" src="tsz.svg" width="90" height="90" />
         <h2>{{ me().name }}</h2>
+        <div class="serial">TSZ-{{ me().id.toString().padStart(5, '0') }}</div>
         @if (isPaused(me())) {
           <p>Paused through {{ shortDate(me().pauseThrough!) }}</p>
         } @else if (daysLeft(me().validUntil) >= 0) {
@@ -177,7 +183,7 @@
                     m.lastVisit ? 'Last visit ' + shortDate(m.lastVisit) : 'No visits yet'
                   }}</small>
                 </div>
-                <span [class.bad]="daysLeft(m.validUntil) < 0" class="gold">{{
+                <span [class.bad]="daysLeft(m.validUntil) < 0" class="gold due">{{
                   daysLeft(m.validUntil) < 0
                     ? 'Inactive'
                     : daysLeft(m.validUntil) <= 7

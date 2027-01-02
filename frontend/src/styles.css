@@ -1,12 +1,37 @@
+/* Serve only the three faces the club uses. All assets ship with the app. */
+@font-face {
+  font-family: 'Manrope Variable';
+  src: url('../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2')
+    format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Big Shoulders';
+  src: url('../node_modules/@fontsource-variable/big-shoulders/files/big-shoulders-latin-wght-normal.woff2')
+    format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Bodoni Moda';
+  src: url('../node_modules/@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-wght-italic.woff2')
+    format('woff2');
+  font-weight: 400 900;
+  font-style: italic;
+  font-display: swap;
+}
 :root {
-  --bg: #0b0b0c;
-  --panel: #151516;
-  --ink: #fafafa;
-  --mute: #a7a7ab;
-  --line: #303033;
-  --gold: #ffd326;
+  --bg: #0e0e0d;
+  --panel: #181817;
+  --ink: #f6f4ee;
+  --mute: #b4b1a9;
+  --line: #37362f;
+  --gold: #e8c575;
   --red: #ff8f7c;
-  --d: Anton, Impact, sans-serif;
+  --d: 'Big Shoulders', Impact, sans-serif;
+  --serif: 'Bodoni Moda', Georgia, serif;
+  --foil: linear-gradient(108deg, #f4da9c 0%, #e6bd69 77%, #ebca87);
   --body: 'Manrope Variable', system-ui, sans-serif;
   color-scheme: dark;
 }
@@ -53,12 +78,12 @@ h2,
 h3,
 .num {
   font-family: var(--d);
-  font-weight: 400;
+  font-weight: 800;
   line-height: 1.12;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.022em;
 }
 h1 {
-  font-size: clamp(36px, 4vw, 60px);
+  font-size: clamp(40px, 4.35vw, 68px);
   text-transform: uppercase;
 }
 h2 {
@@ -77,13 +102,13 @@ ul {
   justify-content: center;
   gap: 8px;
   border: 1px solid var(--gold);
-  background: var(--gold);
-  color: #000;
-  font: 700 14px var(--body);
+  background: var(--foil);
+  color: #171206;
+  font: 800 14px var(--body);
   padding: 11px 20px;
   min-height: 44px;
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: 100px;
   transition:
     background 0.17s,
     border-color 0.17s,
@@ -98,7 +123,7 @@ ul {
   border-color: var(--gold);
 }
 .btn.small {
-  padding: 5px 12px;
+  padding: 7px 15px;
   min-height: 34px;
   font-size: 13px;
 }
@@ -110,7 +135,7 @@ input,
 select,
 textarea {
   min-width: 0;
-  border-radius: 5px;
+  border-radius: 9px;
   width: 100%;
   background: var(--bg);
   color: var(--ink);
@@ -143,9 +168,9 @@ label > textarea {
   align-items: end;
 }
 .panel {
-  border-radius: 11px;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #ffffff03, transparent 52%), var(--panel);
+  border: 1px solid #ffffff1c;
   padding: 24px;
   margin-bottom: 20px;
   min-width: 0;
@@ -178,7 +203,7 @@ label > textarea {
   flex-wrap: wrap;
 }
 .stats {
-  border-radius: 11px;
+  border-radius: 16px;
   overflow: hidden;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -219,16 +244,19 @@ table {
 }
 th {
   color: var(--mute);
-  font-weight: 400;
-  font-size: 13px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
 }
 th,
 td {
   padding: 12px 10px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #ffffff14;
+  font-variant-numeric: tabular-nums;
 }
 tbody tr:hover {
-  background: #121210;
+  background: #ffffff06;
 }
 .tabs {
   display: flex;
@@ -279,8 +307,8 @@ tbody tr:hover {
 }
 
 .btn:not(.ghost):hover:not(:disabled) {
-  background: #ffe377;
-  border-color: #ffe377;
+  background: #f4d899;
+  border-color: #f4d899;
 }
 .btn.ghost:hover:not(:disabled) {
   color: var(--gold);
@@ -306,7 +334,8 @@ tbody tr:hover {
 }
 .eyebrow {
   font: 800 11px/1.3 var(--body);
-  letter-spacing: 0.18em;
+  color: var(--gold);
+  letter-spacing: 0.19em;
   text-transform: uppercase;
   display: flex;
   gap: 14px;
@@ -314,12 +343,57 @@ tbody tr:hover {
 }
 .eyebrow i {
   display: inline-block;
-  width: 21px;
-  height: 14px;
-  transform: skew(-23deg);
-  background: repeating-linear-gradient(90deg, var(--gold) 0 5px, transparent 5px 8px);
-  margin-left: 3px;
+  width: 32px;
+  height: 1px;
+  background: currentColor;
 }
+.head .eyebrow {
+  margin-bottom: 14px;
+}
+.workspace .panel > .between:first-child h2 {
+  margin-bottom: 0;
+}
+.workspace .panel > .between:first-child:not(:last-child) {
+  margin-bottom: 16px;
+}
+.workspace .head a,
+.workspace .head button {
+  font-size: 13px;
+}
+.workspace h1 {
+  font: 750 clamp(32px, 3.3vw, 54px)/1.14 var(--body);
+  text-transform: none;
+  letter-spacing: -0.06em;
+}
+.workspace h1 em {
+  font: italic 550 1.11em/1.1 var(--serif);
+  letter-spacing: -0.055em;
+  color: var(--gold);
+}
+.workspace .btn.small {
+  min-height: 38px;
+}
+.workspace table b {
+  font-weight: 700;
+}
+.workspace table td {
+  padding-block: 17px;
+}
+.workspace .head .row {
+  gap: 10px;
+}
+.workspace .panel h2,
+.workspace .panel h3 {
+  line-height: 1.25;
+}
+.workspace .panel li small {
+  font-variant-numeric: tabular-nums;
+}
+.toast {
+  border-radius: 14px;
+  box-shadow: 0 16px 40px #0004;
+}
+
 .row > *,
 .between > *,
 .fields > *,
@@ -401,9 +475,43 @@ details p {
   border-color: var(--gold);
 }
 .receipt {
-  background: #fff;
-  color: #111;
+  background: #fcf9f1;
+  color: #1a150d;
+  --line: #d9d2c5;
+  --mute: #58564c;
+  max-width: 800px;
+  border: none;
+  border-radius: 14px;
 }
+.receipt .proof-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid #b09154;
+  padding-bottom: 20px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.proof-head img {
+  width: 64px;
+}
+.proof-head h2 {
+  margin: 0;
+}
+.proof-head b {
+  margin-left: auto;
+  font: 800 20px var(--d);
+}
+.receipt .list {
+  margin: 22px 0;
+}
+.receipt .list li:last-child {
+  font-size: 20px;
+}
+.receipt .btn.ghost {
+  border: 1px solid #aaa18f;
+}
+
 .receipt .btn.ghost {
   color: #111;
 }

@@ -13,7 +13,7 @@
         ><svg lucideUserRound size="17" />{{ api.user() ? 'Dashboard' : 'Sign in' }}</a
       >
       <a href="#visit" class="btn" (click)="go('visit', $event)"
-        >Join now <svg lucideArrowUpRight size="18"
+        >Join the club <svg lucideArrowUpRight size="18"
       /></a>
       <button
         class="hamburger"
@@ -33,55 +33,73 @@
   </div>
 </header>
 <main class="landing" (click)="close()">
-  <section class="hero" id="home">
-    <img
-      class="campaign"
-      src="images/ropes.webp"
-      alt=""
-      width="1672"
-      height="940"
-      fetchpriority="high"
-    />
+  <section
+    class="hero"
+    id="home"
+    aria-label="Training at The Sweat Zone"
+    (touchstart)="touchStart($event)"
+    (touchend)="touchEnd($event)"
+  >
+    @for (item of campaign; track item.image; let i = $index) {
+      <img
+        class="campaign"
+        [class.active]="slide() === i"
+        [attr.data-image]="item.image"
+        [src]="'images/' + item.image + '.webp'"
+        alt=""
+        width="1881"
+        height="836"
+        [attr.fetchpriority]="i === 0 ? 'high' : 'low'"
+      />
+    }
     <div class="wrap">
       <div class="hero-copy">
-        <div class="eyebrow"><i></i>Tonk Road &nbsp; / &nbsp; Jaipur</div>
-        <h1>Be a<br /><em>better</em> you<span>.</span></h1>
+        <div class="eyebrow"><i></i>Tonk Road <span></span> Jaipur</div>
+        <h1>Train.<br />Transform.<br /><em>Thrive.</em></h1>
         <p>
-          Strength training, yoga and group fitness for the whole family at The Sweat Zone by
-          Abhishek.
+          Strength training, group fitness and yoga at<br class="wide" />
+          The Sweat Zone by Abhishek.
         </p>
         <div class="row">
-          <a class="btn" href="#visit" (click)="go('visit', $event)"
-            >Book a visit <svg lucideArrowUpRight size="21"
+          <a class="btn" href="#visit" (click)="go('visit', $event, frame().goal)"
+            >Book a visit <svg lucideArrowUpRight size="20"
           /></a>
           <a class="btn ghost" href="#schedule" (click)="go('schedule', $event)"
-            ><svg lucideCalendarDays size="18" /> Class schedule</a
+            ><svg lucideCalendarDays size="17" />Class schedule</a
           >
         </div>
       </div>
-      <div class="hero-foot between">
-        <a href="#programs" (click)="go('programs', $event)" class="explore"
-          ><svg lucideArrowDown size="17" /> Explore the zone</a
-        >
+      <div class="hero-foot">
         @if (monthly(); as plan) {
           <a href="#membership" class="offer" (click)="go('membership', $event)">
-            <span>Membership from</span
-            ><strong>{{ money(plan.price) }} <small>/ month*</small></strong>
+            <span>Membership from</span>
+            <strong>{{ money(plan.price) }} <small>/ month*</small></strong>
           </a>
+        } @else {
+          <a href="#programs" class="offer" (click)="go('programs', $event)">Explore programs ↓</a>
         }
+        <div class="sequence" aria-label="Training gallery" role="group">
+          <span class="caption" aria-live="polite" aria-atomic="true"
+            ><b>0{{ slide() + 1 }}</b
+            ><i></i>{{ frame().label }}</span
+          >
+          <button type="button" aria-label="Previous photo" (click)="shift(-1)">
+            <svg lucideArrowLeft size="18" />
+          </button>
+          <button type="button" aria-label="Next photo" (click)="shift(1)">
+            <svg lucideArrowRight size="18" />
+          </button>
+        </div>
       </div>
     </div>
   </section>
-  <div class="ribbon">
-    @for (feature of features; track feature[1]) {
-      <div><svg [lucideIcon]="feature[0]" size="24" strokeWidth="1.85" />{{ feature[1] }}</div>
-    }
-  </div>
+  <tsz-amenities class="ribbon" />
+
   <section class="wrap block" id="programs">
     <div class="eyebrow"><i></i>Training programs</div>
     <div class="between">
       <h2>Find your <em>zone.</em></h2>
-      <p>Pick a program to see what’s involved.</p>
+      <p>Choose a program to explore it.</p>
     </div>
     <div class="programs">
       @for (p of programs; track p.name; let i = $index) {
@@ -113,7 +131,7 @@
     <div class="wrap block">
       <div class="eyebrow"><i></i>Group sessions</div>
       <div class="between">
-        <h2>Class schedule<span>.</span></h2>
+        <h2>Class <em>schedule.</em></h2>
         <p>Upcoming sessions · Jaipur time</p>
       </div>
       @if (offline()) {
@@ -124,12 +142,9 @@
       } @else if (club()) {
         @if ((club()?.branches?.length ?? 0) > 1) {
           <label style="display: block; max-width: 340px; margin: 16px 0"
-            >Choose your branch<select
-              [ngModel]="branchId()"
-              (ngModelChange)="changeBranch($event)"
-            >
+            >Choose your branch<select #branch (change)="changeBranch(+branch.value)">
               @for (b of club()?.branches; track b.id) {
-                <option [ngValue]="b.id">{{ b.name }}</option>
+                <option [value]="b.id" [selected]="branchId() === b.id">{{ b.name }}</option>
               }
             </select></label
           >
@@ -174,7 +189,10 @@
   <section id="membership" class="wrap block membership">
     <div>
       <div class="eyebrow"><i></i>Membership</div>
-      <h2>Train on <em>your terms.</em></h2>
+      <h2>
+        Train on<br />
+        <em>your terms.</em>
+      </h2>
       <p>
         Sign in to see your coach’s plan, book a class, show your gym pass and track your progress
         between sessions.
@@ -187,6 +205,9 @@
             >{{ plan.name
             }}<small>{{ plan.months }} {{ plan.months === 1 ? 'month' : 'months' }}</small></span
           >
+          @if ($first) {
+            <img src="tsz.svg" alt="" width="74" height="74" />
+          }
           <b>{{ money(plan.price) }}</b><svg lucideArrowUpRight />
         </button>
       } @empty {
@@ -199,15 +220,15 @@
     <div class="wrap block membership">
       <div>
         <div class="eyebrow"><i></i>Visit the club</div>
-        <h2>See it <em>in person.</em></h2>
+        <h2>
+          See it<br />
+          <em>in person.</em>
+        </h2>
         @if ((club()?.branches?.length ?? 0) > 1) {
           <label style="display: block; max-width: 340px; margin: 16px 0"
-            >Choose your branch<select
-              [ngModel]="branchId()"
-              (ngModelChange)="changeBranch($event)"
-            >
+            >Choose your branch<select #branch (change)="changeBranch(+branch.value)">
               @for (b of club()?.branches; track b.id) {
-                <option [ngValue]="b.id">{{ b.name }}</option>
+                <option [value]="b.id" [selected]="branchId() === b.id">{{ b.name }}</option>
               }
             </select></label
           >
@@ -254,7 +275,7 @@
           </p>
         </div>
       } @else {
-        <form #f="ngForm" (ngSubmit)="f.valid && send()">
+        <form (submit)="send($event)">
           <h3>Request a visit</h3>
           @if (invite) {
             <p class="fine">
@@ -266,7 +287,8 @@
             <label
               >Your name<input
                 name="name"
-                [(ngModel)]="lead.name"
+                [value]="lead.name"
+                pattern=".*\S.*"
                 autocomplete="name"
                 required
                 maxlength="80"
@@ -275,27 +297,31 @@
             <label
               >Mobile number<input
                 name="phone"
-                [(ngModel)]="lead.phone"
+                [value]="lead.phone"
+                (blur)="phoneTouched.set(true)"
+                (input)="phoneTouched.set(false)"
                 autocomplete="tel-national"
                 required
                 pattern="[6-9][0-9]{9}"
                 maxlength="10"
                 inputmode="numeric"
                 placeholder="10-digit number"
-                #phone="ngModel"
+                #phone
               />
-              @if (phone.touched && phone.invalid) {
+              @if (phoneTouched() && !phone.validity.valid) {
                 <small class="bad">Enter a valid 10-digit mobile number.</small>
               }
             </label>
           </div>
           <label
-            >Interested in<select name="goal" [(ngModel)]="lead.goal">
+            >Interested in<select name="goal" #goal (change)="lead.goal = goal.value">
               @for (g of goals; track g) {
-                <option>{{ g }}</option>
+                <option [selected]="lead.goal === g">{{ g }}</option>
               }
               @for (plan of club()?.plans; track plan.id) {
-                <option>Membership · {{ plan.name }}</option>
+                <option [selected]="lead.goal === 'Membership · ' + plan.name">
+                  Membership · {{ plan.name }}
+                </option>
               }
             </select></label
           >
@@ -304,11 +330,11 @@
               >Preferred date (optional)<input
                 type="date"
                 name="date"
-                [(ngModel)]="lead.visitDate"
+                [value]="lead.visitDate"
                 [min]="today"
             /></label>
             <label
-              >Time of day<select name="time" [(ngModel)]="lead.preference">
+              >Time of day<select name="time" [value]="lead.preference">
                 <option>Any time</option>
                 <option>Morning</option>
                 <option>Afternoon</option>
@@ -322,12 +348,7 @@
               We couldn’t send your request. Check your details or call the desk.
             </p>
           }
-          <button
-            class="btn"
-            [disabled]="
-              busy() || f.invalid || !lead.name.trim() || (lead.visitDate && lead.visitDate < today)
-            "
-          >
+          <button class="btn" [disabled]="busy()">
             {{ busy() ? 'Sending…' : 'Request a visit' }} <svg lucideArrowUpRight size="20" />
           </button>
         </form>
@@ -336,7 +357,7 @@
   </section>
   <footer class="wrap between">
     <tsz-brand />
-    <p>Train. Transform. Thrive.</p>
+    <p>Be a better you.</p>
     <a href="#home" (click)="go('home', $event)">Back to top <svg lucideChevronDown size="16" /></a>
   </footer>
 </main>
